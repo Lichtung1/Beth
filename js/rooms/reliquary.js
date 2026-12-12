@@ -28,6 +28,9 @@ BETH_ROOM(2, function (K) {
   wellSky.position.set(0, -21, 33); wellSky.rotation.x = -Math.PI / 2; wellSky.material = K.glow("wellM", new C3(0.85, 0.88, 0.92));
   [0, Math.PI / 2].forEach((ry) => { const h = K.halo(new C3(0.13, 0.155, 0.21), 1); h.scaling.set(4.2, 15, 1); h.position.set(0, -48.3, 33); h.rotation.y = ry; });   // the shaft of light under it
 
+  // the light well's daylight as a shaft down onto the crossing, dust in it
+  K.motes([K.shaft({ name: "wellShaft", p: new V3(0, -40.2, 33), u: new V3(1.45, 0, 0), v: new V3(0, 0, 1.45), d: new V3(0.15, -15.2, 0.35), spread: 1.35, k: 0.13 })], 90);
+
   // ---------------- piers, lintels, coffers ----------------
   const PZ = [23.6, 27.6, 38.4, 42.4];                           // two piers close together, a wide bay at the crossing, two more
   const pierHoles = [];
@@ -62,7 +65,7 @@ BETH_ROOM(2, function (K) {
       glass = mesh.CreatePlane("crtGlass", { width: 1.0 * sc, height: 0.73 * sc }, scene); glass.parent = body; glass.position.set(0, 0, -0.51 * sc);
     }
     body.material = K.dark; glass.material = glassM; bodies.push(body);
-    if (tap) { K.tap(body, "crt"); K.tap(glass, "crt"); } else body.isPickable = glass.isPickable = false;
+    if (tap) { const live = { live: () => power }; K.tap(body, "crt", live); K.tap(glass, "crt", live); }      // v40: not touchable (no ring, no TAP) until it has power else body.isPickable = glass.isPickable = false;
     return body;
   }
   const crtBody = mkCRT(crtPos, 1.3, 0, crtM, true);

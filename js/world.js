@@ -34,7 +34,8 @@
     K.secret = () => opts.onSecret && opts.onSecret();      // the ending: show the B-SIDE sheet
     // things a room asks of the screen and the sound (main.js reads them every frame): noise 0..1 = static over the
     // view, red 0..1 = the hall's air turning red, kick = seconds of hard glitch (once), hush = seconds of silence (once)
-    K.fx = { noise: 0, red: 0, kick: 0, hush: 0, warp: 0, pace: 1, shift: 0, shake: 0, lens: 1, snow: true, her: "holo" };   // warp: the view stretches and leans (0..1); pace: multiplies the room's walking pace; shift: move the walker this far along z, once
+    K.warm = [];             // [material, mesh] pairs to compile behind the loading bar (main.js warmUp): looks a mesh only wears later
+    K.fx = { noise: 0, red: 0, kick: 0, hush: 0, warp: 0, pace: 1, shift: 0, shake: 0, lens: 1, snow: true, her: "wire" };   // warp: the view stretches and leans (0..1); pace: multiplies the room's walking pace; shift: move the walker this far along z, once
     K.put = (k, m) => ((parts[k] = parts[k] || []).push(m), m);
     K.part = (k, material) => (partMat[k] = material);
     K.tap = (m, kind, data) => { m.isPickable = true; m.metadata = Object.assign({ tap: kind }, data || {}); return m; };
@@ -251,6 +252,63 @@
     // A pin is a V3 (fixed there), a function returning a V3 (follows something), or null (free). r.a / r.b can be
     // changed at any time (a cable parting = r.a = null). Call r.step(dt, t) every frame; r.mesh, r.P (points), r.prev.
     // The links take the length of the rest shape, so a curved rest shape is a slack cable.
+    // LIGHT SHAFTS: daylight through a slit, as in a dusty room. Faked: a beam (the opening, swept along `d`) of four
+    // see-through faces that add light, soft at their sides, strongest just inside the opening and gone before the
+    // floor. No real volume and no shadows: cheap, so fine on a phone. Dust motes drift in them (K.motes).
+    //   K.shaft({ p: centre of the opening, u, v: its half-width vectors, d: the beam (direction x length),
+    //             spread: how much wider it ends, color, k: strength (0.05..0.2 is subtle), name })
+    // Returns the mesh; mesh.shaft = { p, u, v, d, spread } (K.motes uses it). shaftM(k) sets the strength.
+    let shaftT = null;
+    const shaftTex = () => {
+      if (shaftT) return shaftT;
+      const c = document.createElement("canvas"); c.width = 32; c.height = 64; const g = c.getContext("2d"), im = g.createImageData(32, 64);
+      for (let y = 0; y < 64; y++) for (let x = 0; x < 32; x++) {
+        const u = x / 31, v = y / 63, side = Math.pow(Math.sin(Math.PI * u), 1.6), along = Math.min(1, v / 0.12) * Math.pow(1 - v, 1.4);
+        const k = Math.round(255 * side * along), i = (y * 32 + x) * 4; im.data[i] = im.data[i + 1] = im.data[i + 2] = k; im.data[i + 3] = 255;
+      }
+      g.putImageData(im, 0, 0);
+      shaftT = new BABYLON.DynamicTexture("shaftT", c, scene, false, BABYLON.Texture.BILINEAR_SAMPLINGMODE); shaftT.update(); shaftT.wrapU = shaftT.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;
+      return shaftT;
+    };
+    K.shaft = (o) => {
+      const sp = o.spread || 1.2, P0 = o.p, D = o.d, U = o.u, Vv = o.v;
+      const c = (a, b, end) => P0.add(end ? D : V3.Zero()).add(U.scale(a * (end ? sp : 1))).add(Vv.scale(b * (end ? sp : 1)));
+      const pos = [], uv = [], ind = [];
+      [[[-1, -1], [1, -1]], [[1, -1], [1, 1]], [[1, 1], [-1, 1]], [[-1, 1], [-1, -1]]].forEach(([A, B]) => {      // four sides, each a quad: start edge -> end edge
+        const base = pos.length / 3;
+        [c(A[0], A[1], false), c(B[0], B[1], false), c(B[0], B[1], true), c(A[0], A[1], true)].forEach((q) => pos.push(q.x, q.y, q.z));
+        uv.push(0, 1, 1, 1, 1, 0, 0, 0);                  // u across the face, v along the beam (1 at the opening)
+        ind.push(base, base + 1, base + 2, base, base + 2, base + 3);
+      });
+      const m = new BABYLON.Mesh(o.name || "shaft", scene), vd = new BABYLON.VertexData(); vd.positions = pos; vd.uvs = uv.map((x, i) => (i % 2 ? 1 - x : x)); vd.indices = ind; vd.applyToMesh(m);
+      const mat = new BABYLON.StandardMaterial((o.name || "shaft") + "M", scene);
+      mat.disableLighting = true; mat.diffuseTexture = shaftTex(); mat.emissiveColor = (o.color || new BABYLON.Color3(0.82, 0.88, 0.95)).scale(o.k || 0.1);
+      mat.diffuseColor = BABYLON.Color3.Black(); mat.specularColor = BABYLON.Color3.Black(); mat.alphaMode = BABYLON.Engine.ALPHA_ADD; mat.alpha = 0.999;
+      mat.backFaceCulling = false; mat.disableDepthWrite = true; mat.fogEnabled = false;
+      m.material = mat; m.isPickable = false; m.shaft = { p: P0, u: U, v: Vv, d: D, spread: sp }; m.baseColor = mat.emissiveColor.clone();
+      if (!K.shafts) {                     // one slow breathing for them all: cloud going over, each a little out of step
+        K.shafts = [];
+        scene.onBeforeRenderObservable.add(() => { const t = performance.now() / 1000; K.shafts.forEach((q, i) => { const k = 0.78 + 0.14 * Math.sin(t * 0.11 + i * 0.7) + 0.08 * Math.sin(t * 0.37 + i * 2.1); q.material.emissiveColor.copyFrom(q.baseColor.scale(k * (q.dim == null ? 1 : q.dim))); }); });
+      }
+      K.shafts.push(m);
+      return m;
+    };
+    // dust in the shafts: specks that drift slowly, born inside the beams (anywhere along them, never at the very ends)
+    K.motes = (shafts, n) => {
+      if (!shafts.length) return null;
+      const ps = new BABYLON.ParticleSystem("motes", Math.round((n || 160) * (K.mobile ? 0.6 : 1)), scene);
+      const t = new BABYLON.DynamicTexture("moteT", TEX.halo(false, 1.5), scene, false); t.hasAlpha = true; t.update(); ps.particleTexture = t;
+      ps.emitter = V3.Zero(); ps.blendMode = BABYLON.ParticleSystem.BLENDMODE_ADD;
+      ps.color1 = new BABYLON.Color4(0.85, 0.9, 1, 0.55); ps.color2 = new BABYLON.Color4(0.7, 0.76, 0.86, 0.35); ps.colorDead = new BABYLON.Color4(0.7, 0.76, 0.86, 0);
+      ps.minSize = 0.04; ps.maxSize = 0.09; ps.minLifeTime = 5; ps.maxLifeTime = 10; ps.emitRate = (n || 160) / 7.5;
+      ps.minEmitPower = 0.02; ps.maxEmitPower = 0.08; ps.gravity = new V3(0, -0.01, 0); ps.updateSpeed = 0.016;
+      ps.startPositionFunction = (wm, out) => {
+        const s = shafts[(Math.random() * shafts.length) | 0].shaft, a = 0.15 + Math.random() * 0.7, w = 1 + (s.spread - 1) * a;
+        out.copyFrom(s.p.add(s.d.scale(a)).add(s.u.scale((Math.random() * 2 - 1) * w * 0.9)).add(s.v.scale((Math.random() * 2 - 1) * w * 0.9)));
+      };
+      ps.startDirectionFunction = (wm, out) => out.set(Math.random() - 0.5, Math.random() - 0.4, Math.random() - 0.5);
+      ps.start(); return ps;
+    };
     K.rope = (o) => {
       const src = o.pts.length > 2 ? BABYLON.Curve3.CreateCatmullRomSpline(o.pts, 12, false).getPoints() : o.pts;
       const n = o.seg || 14, cum = [0];
@@ -311,7 +369,7 @@
       let best = null, bs = 1;
       for (const o of looks) {
         if (o.when && !o.when(x, y, z)) continue;
-        if (o.p) return o.p(x, y, z);                  // a look that gives the pitch itself, by where you stand: it wins over the rest
+        if (o.p) return o.p(x, y, z, a);                  // a look that gives the pitch itself, by where you stand: it wins over the rest
         const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz); if (d > o.r || d < 0.6) continue;
         const da = Math.atan2(dx, dz) - a; if (Math.abs(Math.atan2(Math.sin(da), Math.cos(da))) > (o.arc || 1.0)) continue;       // `arc`: how far off your heading it may be (radians, default 1)
         if (d / o.r < bs) { bs = d / o.r; best = Math.max(-(o.up == null ? 0.38 : o.up), -Math.atan2(o.y - y, d)); }
@@ -518,7 +576,7 @@
     restore(opts.solved || 0);
     const answers = Object.assign({}, ...rooms.map((r) => r.answers || {}));
     return {
-      handle, update, panels, spawns: rooms.map((r) => r.spawn), lensAt, floorAt, gateLine, passageAt, roomAt, lookPitch, footstep, surface, restore,
+      warm: K.warm, handle, update, panels, spawns: rooms.map((r) => r.spawn), lensAt, floorAt, gateLine, passageAt, roomAt, lookPitch, footstep, surface, restore,
       setNight: K.night, fx: K.fx, loop: () => K.loop && K.loop(),
       get solved() { return solvedN; },
       _answers: answers, _parts: mergedParts, _walk: walk,

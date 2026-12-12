@@ -41,7 +41,8 @@ BETH_ROOM(0, function (K) {
     K.propLight("test", { amb: [0.62, 0.66, 0.7], sun: { d: [0.3, -0.6, 0.7], c: [0.4, 0.42, 0.45] } });
     Object.keys(ASSETS.props.props).forEach((n, i) => { const big = Math.max(...K.propSize(n)) > 0.8, x = -4 + (i % 5) * 2, z = -28 + Math.floor(i / 5) * 2.2; K.prop("test", n, x, big ? -1.8 : -0.9, z, { ry: 0.5 }); if (!big) K.box("church", 0.5, 0.9, 0.5, x, -1.35, z); });
   }
-  K.part("church", shell); K.part("far", shell); K.part("nave", inner); K.part("plaza", snow); K.part("naveFloor", paving); K.part("pew", K.dark);
+  const farC = K.mat("farC", { tex: panels(41, { bands: 4, streaks: 14 }), color: new C3(0.8, 0.86, 1), spec: new C3(0.06, 0.07, 0.09), pow: 18 }); farC._dwNoWarp = true;   // the city: its faces are huge and never cut up, so the PS1 texture sliding swam on them
+  K.part("church", shell); K.part("far", farC); K.part("nave", inner); K.part("plaza", snow); K.part("naveFloor", paving); K.part("pew", K.dark);
   const E = (...a) => K.slab("church", ...a), N = (...a) => K.slab("nave", ...a);
   const SILVER = new C3(0.86, 0.92, 1), GREEN = new C3(0.35, 1, 0.6);
   const lightM = (c, fog) => { const m = K.glow("lightM", c); m.backFaceCulling = false; m.fogEnabled = !!fog; return m; };
@@ -345,7 +346,7 @@ BETH_ROOM(0, function (K) {
   A(-1.3, 1.3, -29, stepY(107) + HEAD + 0.4, stepZ(CUT) - 0.4, stepZ(CUT));                    // end of the tunnel, above the stairwell ceiling
   A(-1.3, 1.3, -30, stepY(91) - 0.5, 6, 6.4);
   // Each light ahead of you falters as you come down toward it and goes out when you are nearly under it.
-  // From the second one on, the dark it leaves shows a word (SITE.writing), in order, and the sentence so far is said.
+  // From the second one on, the dark it leaves shows a word (SITE.writing), in order: each new word is said; at the last, the whole line.
   const words = S.writing && S.writing.length ? S.writing : [];
   const setLight = (d, k) => { if (d.k === k) return; d.k = k; d.m.emissiveColor.set(0.8 * d.b * k, 0.87 * d.b * k, d.b * k); d.h.visibility = k; };
   function killLight(d, j) {
@@ -355,19 +356,25 @@ BETH_ROOM(0, function (K) {
     PX.text(g, words[i].toUpperCase(), 128, 34, { font: PX.LABEL, size: 40, color: "#dfe8f6", align: "center" });
     const m = K.glow("stairWord" + i, C3.Black()); m.emissiveTexture = K.dyn(c); m.opacityTexture = m.emissiveTexture; m.alpha = 0; m.fogEnabled = false;
     glowPlane(2.4, 0.6, 0, d.y + 0.62, d.z, Math.PI, m);
-    K.tween(0.9, (k) => (m.alpha = k)); K.say(words.slice(0, i + 1).join(" "), 3);
+    K.tween(0.9, (k) => (m.alpha = k)); K.say(i === words.length - 1 ? words.join(" ") : words[i], i === words.length - 1 ? 4 : 2.2);   // only the new word; the last one, the whole line once
   }
+  // v38: strictly one at a time, in order: only the next light still on falters, it goes out 7 m ahead of you, and
+  // never within 1.1 s of the last one (v35's 9 m put out the first two at once and then ran two lights ahead of you)
+  let lastKill = -9;
   function stairLights(dt, eye) {
-    if (eye.y > 1.4 || Math.abs(eye.x) > 1.6) return;
-    quakeT -= dt;
+    // v38: and only in the tunnel itself. Standing outside on the path (x near 0, the ground there below 1.4 m) used to
+    // count as being on the stair once the floor was open: the first lights died, and STAY was said, before you came in.
+    if (eye.y > 1.4 || Math.abs(eye.x) > 1.6 || eye.z > OZ1 + 0.5 || eye.z < stepZ(CUT) - 1 || eye.y < stepY(CUT) - 2) return;
+    quakeT -= dt; const now = performance.now() / 1000, next = drops.findIndex((d) => !d.dead);
     drops.forEach((d, j) => {
       if (d.dead) return;
       if (quakeT > 0) return setLight(d, Math.random() < 0.5 ? 0.08 : 0.8);                  // the tremor: every light on the stair stutters
+      if (j !== next) return setLight(d, 1);                                                   // the ones beyond burn steady
       const dist = eye.z - d.z;                                                                // you come down toward -z
-      if (dist < 5.6) return killLight(d, j);
+      if (dist < 7 && now - lastKill > 1.1) { lastKill = now; return killLight(d, j); }
       if (dist > 15) return setLight(d, 1);
       d.ft -= dt; if (d.ft > 0) return;
-      const near = 1 - (dist - 5.6) / 9.4;                                                     // 0 far, 1 about to go
+      const near = Math.min(1, 1 - (dist - 7) / 8);                                                     // 0 far, 1 about to go
       d.ft = 0.04 + Math.random() * (0.22 - near * 0.14);
       setLight(d, Math.random() < 0.18 + near * 0.5 ? (Math.random() < 0.6 ? 0 : 0.35) : 1);
     });
@@ -409,7 +416,8 @@ BETH_ROOM(0, function (K) {
     const ms = [], put = (x, y, z) => { const p = mesh.CreatePlane("print", { width: 0.17, height: 0.36 }, scene); p.rotation.x = Math.PI / 2; p.position.set(x, y, z); ms.push(p); };
     for (let i = 0, z = -29.6; z < SZ0 - 1; z += 0.72, i++) put(0.5 * Math.max(0, 1 - (z + 29.6) / 14) + (i % 2 ? 0.17 : -0.17), LOW + 0.03, z);
     for (let i = 0, z = SZ1 + 0.5; z < 9; z += 0.72, i++) put(i % 2 ? 0.17 : -0.17, 0.035, z);
-    const m = BABYLON.Mesh.MergeMeshes(ms, true, true), pm = K.glow("printM", new C3(0.3, 0.35, 0.36)); pm.alpha = 0.6; m.material = pm; m.isPickable = false; m.setEnabled(false); return m;
+    const m = BABYLON.Mesh.MergeMeshes(ms, true, true), pm = K.glow("printM", new C3(0.3, 0.35, 0.36)); pm.alpha = 0.6; m.material = pm;
+ m.isPickable = false; m.setEnabled(false); return m;
   })();
   let looped = false, doorK = 0, t0 = -1, snowWas = true;
   const entered = (t) => { if (t0 < 0) t0 = t; return t - t0 > 1.2; };          // nothing answers you for the first second
@@ -425,7 +433,7 @@ BETH_ROOM(0, function (K) {
     if (shutS === 3) { shutK = Math.max(0, shutK - dt / 3); setDoor(1 - K.ease(shutK)); doorGlow.visibility = 1 - shutK; if (shutK <= 0) { shutS = 0; doorLeaves.forEach((m) => m.setEnabled(false)); } }
   }
   K.blocker((x, z, y) => ((looped && doorK < 0.8) || shutK > 0.25) && y > -1 && z > 8.4 && z < 10.6 && Math.abs(x) < 1.8);
-  K.loop = () => { looped = true; doorK = 0; setDoor(0); doorLeaves.forEach((m) => m.setEnabled(true)); prints.setEnabled(true); setTimeout(() => K.sfx("organFar"), 2600); };
+  K.loop = () => { prints.setEnabled(true); setTimeout(() => K.sfx("organFar"), 2600); };
 
   // THE ORGAN, over the door, behind you as you come in. A loft cantilevered off the entry wall and on it an organ
   // made of cable conduit: ranks of pipe in a centre stack and two towers, every pipe fed by a cable, the cables
@@ -473,6 +481,44 @@ BETH_ROOM(0, function (K) {
   // benches
   const benches = [15.5, 18.5, 21.5, 24.5, 27.5];
   benches.forEach((z) => [-3.6, 3.6].forEach((x) => { K.box("pew", 4.4, 0.1, 0.55, x, 0.5, z); K.box("pew", 0.12, 0.45, 0.5, x - 1.9, 0.225, z); K.box("pew", 0.12, 0.45, 0.5, x + 1.9, 0.225, z); }));
+  // LIGHT through the clerestory: the sun is on the left side of the church, so the slit there lets six shafts in,
+  // one between each pair of piers, down across the nave onto the benches and the floor right of the aisle. Dust
+  // turns in them. (K.shaft, K.motes in world.js. Strength `k`: raise it for more, 0.2 is already a lot.)
+  const naveShafts = [[10.8, 16], [16.8, 22], [22.8, 28], [28.8, 34], [34.8, 40], [40.8, 45]].map(([z0, z1], i) => K.shaft({
+    name: "naveShaft", p: new V3(-6.2, 13.2, (z0 + z1) / 2), u: new V3(0, 0, (z1 - z0) / 2 - 0.15), v: new V3(0, 0.55, 0),
+    d: new V3(0.6, -1, 0.22).normalize().scale(15.5), spread: 1.25, k: 0.16 }));
+  K.motes(naveShafts, 170);
+
+  // THE ONE IN THE BACK PEW. Nobody is in the church. Walk most of the way to the altar (past z 31) and, while you are
+  // facing it, someone sits down in the back row, by the wall, facing the altar: you find them when you turn round.
+  // They go the moment you look away and back, or if you come within 7 m of them, or if you look too long (the
+  // lights stutter and the pew is empty). Once a visit. The model is `sitter` in blender/kit.blend (Sitter): sitting,
+  // seat at the origin, feet 0.55 m below, facing Front (-Y); export models/sitter.glb, run tools/embed_assets.py.
+  const SITX = -4.6, SITZ = 15.5, SITY = 0.55;                       // the back bench (benches[0]), left, by the wall
+  let sitter;
+  if (K.kit && K.kit.sitter && K.kit.sitter.sitter) { sitter = K.kit.sitter.sitter.clone("sitterM"); sitter.setEnabled(true); sitter.rotationQuaternion = null; }
+  else { sitter = BABYLON.MeshBuilder.CreateBox("sitterM", { width: 0.45, height: 0.95, depth: 0.4 }, scene); sitter.position.y = 0.45; sitter.bakeCurrentTransformIntoVertices(); }
+  sitter.material = K.mat("sitterCloth", { color: new C3(0.13, 0.14, 0.16), spec: new C3(0.05, 0.05, 0.06), pow: 8 });
+  sitter.position.set(SITX, SITY, SITZ); sitter.isPickable = false; sitter.setEnabled(false);
+  const sit = { state: 0, seen: 0, away: 0 };                         // 0 not yet, 1 there, 2 gone
+  function sitStep(dt, ctx) {
+    if (sit.state === 2 || ctx.room !== 0 || open) { if (sit.state === 1) { sit.state = 2; sitter.setEnabled(false); } return; }
+    const cam = scene.activeCamera, e = ctx.eye;
+    if (sit.state === 0) {
+      if (e.z > 31 && e.y > -1 && !cam.isInFrustum(sitter)) { sit.state = 1; sitter.setEnabled(true); }      // only ever sits down unseen
+      return;
+    }
+    const inView = cam.isInFrustum(sitter), d = Math.hypot(e.x - SITX, e.z - SITZ);
+    const gone = () => { sit.state = 2; sitter.setEnabled(false); };
+    if (inView) {
+      if (!sit.seen) K.sfx("creak");                                  // the bench takes a weight, very quietly, the first time you see them
+      sit.seen += dt; sit.away = 0;
+      if (d < 7 || sit.seen > 7) {                                   // too close, or too long: the light goes for a moment, and when it comes back they are not there
+        K.fx.kick = Math.max(K.fx.kick, 0.3); K.sfx("static"); naveShafts.forEach((q) => (q.dim = 0)); gone();
+        setTimeout(() => naveShafts.forEach((q) => (q.dim = 0.4)), 350); setTimeout(() => naveShafts.forEach((q) => (q.dim = 1)), 900);
+      }
+    } else if (sit.seen > 0.3) { sit.away += dt; if (sit.away > 0.2) gone(); }                               // you looked away: they are gone when you look back
+  }
 
   // THE HYMN BOARD, left of the cross: a split-flap board. It stands at 00 / 00 until you come in through the door;
   // then each digit rattles round to its number, one after the other (`flipTo`). A wrong code sends them all round again.
@@ -629,8 +675,7 @@ BETH_ROOM(0, function (K) {
 
   // THE LENS (focal length; main.js eases between them). Long in the porch so the door frames the cross; wide in the
   // nave for its height; long again on the stair so the tunnel closes round you.
-  K.lens({ when: (x, y, z) => y > 0.5 && z > 2.6 && z < 11.6, f: 0.82 });
-  K.lens({ when: (x, y, z) => y > 0.5 && z >= 11.6 && z < 30 && Math.abs(x) < 8, f: 1.1 });
+  // (v31: the long lens in the porch and the wide one in the nave are gone: the change read as a glitch, not a room opening.)
   K.lens({ when: (x, y, z) => y > CEIL_STAIR && Math.abs(x) < 1.7 && z < 42.4 && y < 0.3 - (42.4 - z) * (RISE / RUN) + 3.2 && y < 1.2, f: 0.84 });
 
   let crossL = null, padL = null, topL = null, acc = 0, termK = 0, termT = -1;
@@ -644,7 +689,7 @@ BETH_ROOM(0, function (K) {
     panels: { terminal },
     lights(merged) {
       const out = [merged.church, merged.plaza, merged.far, merged.farWin, merged.wires, ...doorLeaves, ...spans.map((q) => q.m)].filter(Boolean);
-      const inn = [merged.nave, merged.naveFloor, merged.pew, merged.stair, merged.organ, altar, ...termParts, ...leaves].filter(Boolean);
+      const inn = [merged.nave, merged.naveFloor, merged.pew, merged.stair, merged.organ, altar, sitter, ...termParts, ...leaves].filter(Boolean);
       // outside: dim blue from the sky, a cold rim from the glow behind, a breath of fill so the front has form
       K.hemi("cOut", new C3(0.76, 0.85, 0.85), new C3(0.41, 0.48, 0.51), 1.0, out);
       const rim = new BABYLON.DirectionalLight("cRim", new V3(-0.25, -0.3, -0.92), scene);
@@ -669,7 +714,8 @@ BETH_ROOM(0, function (K) {
       // THE TREMOR, a third of the way down the stair: something very heavy shifts below. The tunnel shakes, dust comes
       // out of the ceiling joints ahead of you and every light stutters.
       K.once("tremor", open && ctx.eye.y < stepY(46) + 1.65 && ctx.eye.y > CEIL_STAIR && Math.abs(ctx.eye.x) < 1.6 && ctx.eye.z < 30, () => { quakeT = 1.5; K.fx.shake = 0.7; K.sfx("low"); K.sfx("crash"); K.dustFall(0, ctx.eye.y + 0.6, ctx.eye.z - 4.5, 50, 0.9, -1.2); setTimeout(() => K.dustFall(0, ctx.eye.y - 1.2, ctx.eye.z - 9, 40, 0.9, -1.2), 500); });
-      shutStep(dt, ctx.eye.z, ctx.eye.y);
+      // v40: no doors: the chapel stands open always (shutStep is not run, and the loop shuts nothing)
+      sitStep(dt, ctx);
       const ez = ctx.eye.z, nearDoor = ctx.room === 0 && ez > -14 && ez < 36 && ctx.eye.y > -2;
       gust.emitRate = nearDoor && shutK < 0.5 && K.fx.snow ? (K.mobile ? 22 : 45) * (0.35 + Math.max(0, Math.sin(t * 0.43) + Math.sin(t * 1.13) * 0.6) * 1.1) : 0;
       if (looped && (doorK > 0 || (ez > 3.2 && ctx.room === 0 && ctx.eye.y > -1))) { if (!doorK) K.sfx("stone"); doorK = Math.min(1, doorK + dt / 3.2); setDoor(doorK); if (doorK >= 1) { looped = false; doorLeaves.forEach((m) => m.setEnabled(false)); } }

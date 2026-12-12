@@ -1,7 +1,7 @@
 /* Sound: a generated drone for the space (no files needed), and a simple
    player for real tracks once their files are added in content.js. */
 (function () {
-  let ctx, master, filter, droneOn = false, built = false, sigG = null, sigHum = null;
+  let ctx, master, filter, droneOn = false, built = false, sigG = null, sigHum = null, gone = false;      // gone: faded out for good (the end), nothing more until the page reloads
   const player = new Audio();
   player.preload = "none";
 
@@ -66,13 +66,13 @@
     },
     // static + hum, 0..1. Rises smoothly, cuts dead when it drops to 0.
     setSignal(k) {
-      if (!ctx || !sigG || !droneOn) return;
+      if (!ctx || !sigG || !droneOn || gone) return;
       const tc = k <= 0 ? 0.012 : 0.12;
       sigG.gain.setTargetAtTime(k * k * 0.1, ctx.currentTime, tc); sigHum.gain.setTargetAtTime(k * 0.045, ctx.currentTime, tc);
     },
     // everything stops for `secs`, then the drone comes back
     hush(secs) {
-      if (!ctx || !droneOn) return;
+      if (!ctx || !droneOn || gone) return;
       const t = ctx.currentTime; master.gain.cancelScheduledValues(t); master.gain.setTargetAtTime(0, t, 0.03);
       if (player.paused) master.gain.setTargetAtTime(0.22, t + secs, 0.9);
     },
@@ -87,8 +87,14 @@
       o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime + 0.12);
     },
     // short synthesized sounds for touching things
+    // v39: everything fades away over `secs` and stays gone (the fade to black at the end)
+    fadeOut(secs) {
+      gone = true; if (!ctx) return; const t = ctx.currentTime, tc = (secs || 1.5) / 3;
+      [master, sigG, sigHum].forEach((g) => { if (g) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, tc); } });
+      if (!player.paused) player.pause();
+    },
     sfx(name) {
-      if (!droneOn) return;
+      if (!droneOn || gone) return;
       build(); const t0 = ctx.currentTime, out = ctx.createGain(); out.connect(ctx.destination);
       const env = (g, a, d, peak) => { g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(peak, t0 + a); g.gain.exponentialRampToValueAtTime(0.0001, t0 + a + d); };
       const osc = (type, f, f2, a, d, peak) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + a + d); env(g, a, d, peak); o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + a + d + 0.05); };
@@ -96,6 +102,7 @@
       ({
         step:   () => noise(0.01, 0.5, 0.08, "lowpass", 300),
         stone:  () => { osc("sine", 70, 40, 0.02, 1.2, 0.35); noise(0.05, 1.0, 0.12, "lowpass", 220); },
+        creak:  () => { noise(0.04, 0.7, 0.05, "bandpass", 340, 7); osc("sawtooth", 88, 74, 0.06, 0.6, 0.012); noise(0.01, 0.12, 0.02, "bandpass", 1300, 3); },   // old wood taking a weight, far off
         relay:  () => { osc("square", 900 + Math.random() * 300, 0, 0.001, 0.02, 0.05); osc("sine", 96, 60, 0.002, 0.16, 0.2); noise(0.002, 0.07, 0.07, "bandpass", 1300, 2); osc("sine", 100, 0, 0.3, 1.4, 0.012); },   // a contactor closing somewhere overhead, and the hum it leaves
         crash:  () => { noise(0.004, 1.4, 0.3, "lowpass", 420); osc("sine", 48, 26, 0.004, 1.8, 0.5); noise(0.01, 0.5, 0.12, "bandpass", 1700, 0.8); setTimeout(() => { if (ctx) SOUND.sfx("stone"); }, 240); },   // something very heavy has come down
         splash: () => { noise(0.02, 1.3, 0.2, "lowpass", 900); noise(0.05, 0.8, 0.1, "bandpass", 2600, 0.7); osc("sine", 70, 38, 0.01, 0.9, 0.25); },

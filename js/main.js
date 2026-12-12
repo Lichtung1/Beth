@@ -40,7 +40,7 @@
     perfT += dtRaw; if (perfT < 1) return; perfN++;
     if (perfT < 5) return;
     const fps = perfN / (perfT - 1); perfT = perfN = 0;
-    if (fps < 23) { lineI++; setLines(LINES[lineI]); }
+    if (fps < 23) { lineI++; setLines(LINES[lineI]); dbg.note("AUTO picture -> " + LINES[lineI] + " lines (ran " + fps.toFixed(0) + " fps)"); }
   }
 
   // ---------------- rooms ----------------
@@ -57,7 +57,7 @@
   const EYE = 1.65, AUTOLOOK = true;
   const P = { x: 0, y: 0, z: 0, a: 0, pitch: 0 };          // you: feet position, heading, look up/down
   let world, booted = false, entered = false, room = 0, glide = null, panel = null, pace = 1, cut = null;
-  const st = { shake: 0, glitch: 0, focus: null, fp: null, fk: 0 };
+  const st = { shake: 0, glitch: 0, focus: null, fp: null, fk: 0, force: null };
   ROOMS[0].inside.sky = ROOMS[0].sky;                      // the same daylight through the door; only the air is clearer
   const fog = ROOMS[0].fog.slice();
   // the sky eases between rooms like the fog does: [top rgb, glow rgb, dir x z, fall, haze]
@@ -66,10 +66,10 @@
 
   // ---------------- progress: each room's puzzle opens the way to the next ----------------
   const store = { get() { try { return +localStorage.getItem("beth.solved") || 0; } catch (e) { return 0; } }, set(n) { try { localStorage.setItem("beth.solved", String(n)); } catch (e) {} } };
-  if (params.has("reset")) store.set(0);
+  if (params.has("reset")) { store.set(0); try { localStorage.removeItem("beth.been"); } catch (e) {} }      // ?reset: as new, prints and all
   // options kept between visits (MENU > OPTIONS): stick side, the CRT overlay, render height
   const opt = { get(k, d) { try { const v = localStorage.getItem("beth." + k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("beth." + k, v); } catch (e) {} } };
-  const cfg = { stick: params.get("stick") || opt.get("stick", "right"), crt: opt.get("crt", "on"), render: opt.get("render", "auto"), dither: +opt.get("dither", 0), damt: +opt.get("damt", 1), bits: +opt.get("bits", 5), weather: opt.get("weather", "snow"), her: params.get("her") || opt.get("her", "holo") };
+  const cfg = { stick: params.get("stick") || opt.get("stick", "right"), crt: opt.get("crt", "on"), render: opt.get("render", "auto"), dither: +opt.get("dither", 0), damt: +opt.get("damt", 1), bits: +opt.get("bits", 5), weather: opt.get("weather", "snow"), her: params.get("her") || opt.get("her", "wire") };
   const DITHERS = ["FINE", "COARSE", "NOISE", "FAT"], DAMTS = [0, 0.5, 1, 2, 4], BITS = [5, 4, 3, 6, 8];
   function applyCfg() {
     document.body.classList.toggle("stick-l", cfg.stick === "left"); document.body.classList.toggle("stick-r", cfg.stick !== "left");
@@ -88,16 +88,34 @@
     if (navigator.vibrate) navigator.vibrate([10, 60, 10, 60, 30]);
   }
 
+  // Before you can enter, the camera quietly draws a few real frames from where each place starts, looking four ways,
+  // behind the loading bar: every shader you will meet on the way is compiled then, not on first sight (a stall of a
+  // frame or several: the hitch walking into a room). Drawn frames, not material.forceCompilation: compiling ahead
+  // that way upsets the PS1 sky (ps1.js) and the sky goes black. The frame loop puts the camera back where you are.
+  async function warmUp(progress) {
+    const cam = scene.activeCamera, sp = (world.spawns || []).filter(Boolean), total = sp.length * 4; let n = 0;
+    for (const p of sp) for (let k = 0; k < 4; k++) {
+      cam.position.set(p.x, p.y + EYE, p.z); cam.rotation.set(0.12, (p.a || 0) + k * Math.PI / 2, 0);
+      try { scene.render(); } catch (e) {}
+      progress(++n / total); await new Promise((r) => setTimeout(r, 0));
+    }
+  }
   Promise.race([Promise.all([document.fonts.load('18px "Jacquarda Bastarda 9"'), document.fonts.load('10px "Tiny5"'), document.fonts.load('300 40px "Cormorant Garamond"'), document.fonts.load('12px "IBM Plex Mono"')]), new Promise((r) => setTimeout(r, 2000))]).then(async () => {
+    const B = window.BOOT || { set() {}, done() {} };
+    B.set(0.83, "building");
     let kit = null;
     if (!params.has("nokit") && window.loadKit) { try { kit = await window.loadKit(scene); } catch (e) { console.warn(e); } }
     world = window.buildWorld(scene, S, { exportMode: params.has("export"), mobile, kit, solved, onSolve, say: (l) => say(l, 3.5), onSecret: () => openSecret() });
     placeAt(startRoom);
     setupDust(); setupBreath(); buildIndex(); applyRender(cfg.render);
+    B.set(0.9, "preparing");
+    try { if (!params.has("nowarm")) await warmUp((k) => B.set(0.9 + 0.1 * k, "preparing")); } catch (e) { console.warn("warm-up skipped", e); }      // never let it keep the door shut
     engine.runRenderLoop(frame);
+    B.set(1); B.done();
     booted = true; $("#go").hidden = false;
     if (world.setNight) say(S.lines && S.lines.night, 4);
-    if (params.get("skip")) enter(false);
+    let again = false; try { again = sessionStorage.getItem("beth.again") === "1"; sessionStorage.removeItem("beth.again"); } catch (e) {}
+    if (params.get("skip")) enter(false); else if (!again) openIntro();          // straight after the reset: just the title's enter
   });
   function placeAt(i) {
     const s = world.spawns[i]; P.x = s.x; P.y = s.y; P.z = s.z; P.a = s.a; P.pitch = s.pitch || 0;
@@ -186,6 +204,7 @@
   addEventListener("keydown", (e) => {
     if (!entered) { if (booted && (e.key === "Enter" || e.key === " ")) enter(false); return; }
     if (e.key === "Escape") { closePanel(); closeSheet(); if (!cut || cut.stage === 3) closeSecret(); return; }
+    if ((e.key === "e" || e.key === "E" || e.key === "Enter") && sheet.hidden && !panel && !cut && !glide) { const h = centrePick(); if (h) { react(h); return; } }      // v37: E (or Enter) works what the ring is on
     if (panel) {               // an open panel takes the keyboard: digits, Backspace, Enter, arrows
       if (panel.key && !e.metaKey && !e.ctrlKey && !e.altKey) { const res = panel.key(e.key); if (res) { e.preventDefault(); act(res); } if (panel) drawPanel(performance.now() / 1000); }
       return;
@@ -200,7 +219,7 @@
 
   function tapAt(x, y) {
     const r = canvas.getBoundingClientRect();
-    const hit = scene.pick(x - r.left, y - r.top, (m) => m.isPickable && m.metadata && m.metadata.tap && m.isEnabled());
+    const hit = scene.pick(x - r.left, y - r.top, (m) => m.isPickable && m.metadata && m.metadata.tap && (!m.metadata.live || m.metadata.live()) && m.isEnabled());
     react(hit && hit.hit ? hit : null);
   }
   function react(hit) {
@@ -214,6 +233,7 @@
     if (res.line) say(res.line, 3.5);
     if (res.glitch) { st.glitch = 0.8; st.shake = 0.5; }
     if (res.secret) openSecret();
+    if (res.credit) openCredit();
     if (res.panel) openPanel(res.panel);
     if (res.close != null) setTimeout(() => { closePanel(); if (res.focus) lean(res.focus); }, res.close * 1000);
     else if (res.focus) lean(res.focus);
@@ -378,11 +398,13 @@
   $("#go").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) enter(b.dataset.sound === "1"); });
   function enter(withSound) {
     if (entered || !booted) return;
-    entered = true;
+    entered = true; leaveIntro();
+    try { if (localStorage.getItem("beth.been") === "1" && room === 0) world.loop(); } catch (e) {}       // been here before: the door shut, your prints in the snow
     if (withSound) SOUND.setDrone(true);
     soundLabel();
     $("#boot").classList.add("gone"); setTimeout(() => $("#boot").remove(), 1600);
     hud.classList.add("on"); setTimeout(() => chapter(room), 900);
+    setTimeout(() => showHint(true), 5000);         // on entering, always: this is where the menu lives
   }
   // the chapter title, once a minute at most for the same place
   const chapEl = $("#chapter"), chapAt = []; let chapT = 0;
@@ -390,6 +412,7 @@
     const c = S.chapters && S.chapters[i], now = performance.now(); if (!c || !chapEl || now - (chapAt[i] || -1e9) < 60000) return;
     chapAt[i] = now; chapEl.children[0].textContent = c[0]; chapEl.children[0].style.fontSize = Math.min(190, innerHeight * 0.26, innerWidth * 0.92 / (c[0].length * 0.68)) + "px"; chapEl.children[1].textContent = c[1] || "";
     chapEl.classList.add("on"); clearTimeout(chapT); chapT = setTimeout(() => chapEl.classList.remove("on"), 4600);
+    if (i > 0) setTimeout(() => showHint(), 5200);
   }
 
   // the MENU, three leaves: BAND (about, the record, shows, releases, links: all from content.js), ROOMS (with a way
@@ -401,10 +424,11 @@
     ["stick", "Stick", () => (cfg.stick === "left" ? "LEFT" : "RIGHT")],
     ["render", "Picture", () => ({ auto: "AUTO", sharp: "SHARP", fast: "FAST" }[cfg.render] || "AUTO")],
     ["weather", "Outside", () => (cfg.weather === "snow" ? "SNOW" : "FOG")],
-    ["her", "Her", () => ({ holo: "HOLOGRAM", stone: "STONE", wire: "WIREFRAME" }[cfg.her] || "HOLOGRAM")],
+    ["her", "Her", () => ({ holo: "HOLOGRAM", stone: "STONE", wire: "WIREFRAME" }[cfg.her] || "WIREFRAME")],
     ["dither", "Dither", () => DITHERS[cfg.dither] || "FINE"],
     ["damt", "Dither amount", () => (cfg.damt ? "x" + cfg.damt : "OFF")],
     ["bits", "Colour depth", () => (cfg.bits >= 8 ? "FULL" : cfg.bits + " BIT")],
+    ["debug", "Debug", () => (dbg.on ? "ON" : "OFF")],
   ];
   function setOpt(k) {
     if (k === "sound") { SOUND.setDrone(!SOUND.on); soundLabel(); }
@@ -417,6 +441,7 @@
     if (k === "dither") { cfg.dither = (cfg.dither + 1) % DITHERS.length; opt.set("dither", cfg.dither); }
     if (k === "damt") { cfg.damt = next(DAMTS, cfg.damt); opt.set("damt", cfg.damt); }
     if (k === "bits") { cfg.bits = next(BITS, cfg.bits); opt.set("bits", cfg.bits); }
+    if (k === "debug") { dbg.set(!dbg.on); opt.set("debug", dbg.on ? 1 : 0); }
     applyCfg(); buildIndex();
   }
   function buildIndex() {
@@ -436,7 +461,8 @@
       ${S.releases && S.releases.length ? `<h2>Releases</h2><ul>${S.releases.map((t) => `<li><a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.title)}</a><span>${esc(t.format)} · ${esc(t.year)}</span></li>`).join("")}</ul>` : ""}
       ${A.contact && A.contact.length ? `<h2>Contact</h2><ul>${A.contact.map((c) => `<li>${esc(c.label)}<span>${link({ label: c.value, url: c.url })}</span></li>`).join("")}</ul>` : ""}
       <div class="links">${S.links.map(link).join("")}</div>
-      ${A.credit ? `<p class="credit">${esc(A.credit)}</p>` : ""}`;
+      ${A.credit ? `<p class="credit">${esc(A.credit)}</p>` : ""}
+      ${S.maker ? `<p class="credit maker" id="maker">site by <a href="${esc(S.maker.site)}" target="_blank" rel="noopener">${esc(S.maker.name)}</a> · <a href="${esc(S.maker.ig)}" target="_blank" rel="noopener">${esc(S.maker.handle)}</a></p>` : ""}`;
     const options = `
       <ul class="opts">${OPTS.map(([k, l, v]) => `<li><button type="button" data-opt="${k}">${esc(l)}</button><button type="button" data-opt="${k}" class="val">${v()}</button></li>`).join("")}</ul>
       <h2>How to move</h2>
@@ -448,6 +474,7 @@
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.tab) { menuTab = b.dataset.tab; buildIndex(); SOUND.sfx("click"); return; }
     if (b.dataset.opt) { setOpt(b.dataset.opt); SOUND.sfx("click"); return; }
+    if (!entered && (b.dataset.room != null || b.dataset.skip != null)) enter(true);      // picking a room from the start menu goes in
     if (b.dataset.room != null) travel(+b.dataset.room);
     if (b.dataset.skip != null) {           // go round the puzzle: the world is left as if it were solved
       const i = +b.dataset.skip;
@@ -461,8 +488,23 @@
     setTimeout(() => { placeAt(i); lastRoom = -1; f.classList.remove("on"); }, 500);
   }
   const sheet = $("#sheet");
+  // the pointer to MENU: shown a few seconds after you enter, until the menu has been opened once (remembered)
+  const menuHint = $("#menuhint"), hintSeen = () => { try { return localStorage.getItem("beth.menuSeen") === "1"; } catch (e) { return false; } };
+  let hintT = 0;
+  const showHint = (force) => { return;      // v40: gone (the start menu shows where the menu is)
+    if (!menuHint || (!force && hintSeen())) return; menuHint.classList.add("on"); clearTimeout(hintT); hintT = setTimeout(() => menuHint.classList.remove("on"), 16000); };   // and again with each new place (chapter)
+  $("#index").addEventListener("click", () => { if (menuHint) menuHint.classList.remove("on"); try { localStorage.setItem("beth.menuSeen", "1"); } catch (e) {} });
+  function openCredit() {           // the easter egg's second tap: the menu, at the maker's credit, lit for a moment
+    menuTab = "band"; buildIndex(); sheet.hidden = false; requestAnimationFrame(() => sheet.classList.add("on"));
+    const m = $("#maker"); if (m) { m.classList.add("lit"); setTimeout(() => m.scrollIntoView({ block: "center", behavior: "smooth" }), 120); setTimeout(() => m.classList.remove("lit"), 4000); }
+  }
   $("#index").addEventListener("click", () => { menuTab = "band"; buildIndex(); sheet.hidden = false; requestAnimationFrame(() => sheet.classList.add("on")); SOUND.sfx("click"); });
-  function closeSheet() { sheet.classList.remove("on"); setTimeout(() => (sheet.hidden = true), 400); }
+  function closeSheet() { leaveIntro(); sheet.classList.remove("on"); setTimeout(() => (sheet.hidden = true), 400); }
+  // v37 THE START: when it has loaded the menu is open on BAND, over the title, with ENTER beside it (#start). ENTER
+  // (or Enter on a keyboard, or picking a room) goes in; CLOSE leaves the title's own enter buttons.
+  function openIntro() { menuTab = "band"; buildIndex(); sheet.classList.add("intro"); document.body.classList.add("intro"); $("#start").hidden = false; sheet.hidden = false; requestAnimationFrame(() => sheet.classList.add("on")); }
+  function leaveIntro() { if (!sheet.classList.contains("intro")) return; sheet.classList.remove("intro", "on"); document.body.classList.remove("intro"); $("#start").hidden = true; setTimeout(() => (sheet.hidden = true), 400); }
+  $("#start").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { SOUND.sfx("click"); enter(b.dataset.sound === "1"); } });
   $("#sheet-close").addEventListener("click", closeSheet);
   // Into the red. The view floods red and breaks up, cuts to black, "B." stands alone for a moment, then the
   // B-SIDE sheet opens on the black. Closing it puts you back at the door of the hall, looking down it at her.
@@ -476,15 +518,22 @@
   }
   function cutStep(dt) {
     const c = cut; c.t += dt;
-    if (c.stage === 0) { floodEl.style.opacity = Math.min(1, c.t / 0.9); c.noise = Math.min(1, c.t / 0.5); st.shake = 0.2; if (c.t > 1.15) { c.stage = 1; $("#fade").classList.add("on"); SOUND.hush(2.4); SOUND.sfx("static"); } }
+    if (c.stage === 0) { floodEl.style.opacity = Math.min(1, c.t / 0.9); c.noise = Math.min(1, c.t / 0.5); st.shake = 0.2; if (c.t > 1.15) { c.stage = 1; $("#fade").classList.add("on"); SOUND.sfx("static"); SOUND.fadeOut(1.6); } }      // v39: the sound goes with the picture, and stays gone
     else if (c.stage === 1) { c.noise = Math.max(0, c.noise - dt * 4); if (c.t > 1.75) { c.stage = 2; floodEl.style.opacity = 0; c.noise = 0; bEl.classList.add("on"); SOUND.sfx("low"); } }
     else if (c.stage === 2 && c.t > 3.7) { c.stage = 3; bEl.classList.remove("on"); secretEl.classList.add("black"); secretEl.hidden = false; }
   }
   function closeSecret() {
     if (secretEl.hidden && !cut) return;
     secretEl.hidden = true; secretEl.classList.remove("black"); bEl.classList.remove("on"); floodEl.style.opacity = 0;
-    if (cut) { cut = null; placeAt(0); world.loop(); pace = 1; lastRoom = -1; gait.v = 0;      // the loop: outside again, in the snow, the door shut
-      setTimeout(() => $("#fade").classList.remove("on"), 250); }
+    // v39 THE RESET. Everything is put back as it was the first time: the page starts again from nothing (progress
+    // cleared), straight to the title's enter (no menu). The only thing left is outside: the door shut, and your own
+    // prints in the snow leading up to it, none coming back (church.js K.loop), on every visit from now on.
+    if (cut) {
+      cut = null; store.set(0);
+      try { localStorage.setItem("beth.been", "1"); sessionStorage.setItem("beth.again", "1"); } catch (e) {}
+      const u = new URL(location.href); ["room", "node", "open", "skip"].forEach((k) => u.searchParams.delete(k));
+      setTimeout(() => location.replace(u.toString()), 300);
+    }
   }
   $("#secret-close").addEventListener("click", closeSecret);
 
@@ -521,10 +570,17 @@
 
   // the dot in the middle: a ring when you're looking at something you can touch
   const reticle = $("#reticle");
+  const actEl = $("#act"); if (actEl) actEl.textContent = mobile ? "TAP TO INTERACT" : "CLICK  ·  OR PRESS E";
+  function centrePick() {
+    // v38: scene.pick takes CSS pixels (it scales them to the render itself); this used the render size, so with the
+    // PS1 picture it looked at a point up and left of the dot and the ring and its label hardly ever came on
+    const hit = scene.pick(canvas.clientWidth / 2, canvas.clientHeight / 2, (m) => m.isPickable && m.metadata && m.metadata.tap && m.metadata.tap !== "water" && (!m.metadata.live || m.metadata.live()) && m.isEnabled());
+    return hit && hit.hit && hit.distance < 16 ? hit : null;
+  }
   function reticleCheck() {
-    if (!entered || panel || glide) { reticle.classList.remove("on"); return; }
-    const hit = scene.pick(engine.getRenderWidth() / 2, engine.getRenderHeight() / 2, (m) => m.isPickable && m.metadata && m.metadata.tap && m.metadata.tap !== "water" && m.isEnabled());
-    reticle.classList.toggle("on", !!(hit && hit.hit && hit.distance < 16));
+    if (!entered || panel || glide || cut || world.fx.pull) { reticle.classList.remove("on"); if (actEl) actEl.classList.remove("on"); return; }
+    const on = !!centrePick();
+    reticle.classList.toggle("on", on); if (actEl) actEl.classList.toggle("on", on);       // v37: and says so, under it
   }
 
   // little markers that show what can be touched, for a moment, when you arrive in a room
@@ -546,14 +602,110 @@
     });
   }
 
+  // v38: a room can draw you somewhere (world.fx.pull = { x, z, v, pitch }): your own walking is taken from you, you
+  // drift there at v m/s, turning to it and looking down at it (her ring)
+  function pullStep(dt) {
+    const q = world.fx.pull, dx = q.x - P.x, dz = q.z - P.z, d = Math.hypot(dx, dz);
+    gait.v *= 1 - Math.min(1, dt * 4);
+    if (d > 0.02) {
+      const s = Math.min(d, (q.v || 1) * dt * Math.min(1, 0.3 + d)), nx = P.x + dx / d * s, nz = P.z + dz / d * s, y = world.floorAt(nx, nz, P.y);
+      P.x = nx; P.z = nz; if (y != null) P.y = y;
+      if (d > 0.8) { const da = Math.atan2(Math.sin(Math.atan2(dx, dz) - P.a), Math.cos(Math.atan2(dx, dz) - P.a)); P.a += da * Math.min(1, dt * 0.9); }
+    }
+    if (performance.now() - lookT > 1500) P.pitch += ((q.pitch == null ? 0.4 : q.pitch) - P.pitch) * Math.min(1, dt * 0.8);
+  }
+
+  // ---------------- DEBUG (OPTIONS > Debug, or ?debug) ----------------
+  // For finding where the frames go on a phone or a laptop. Top left: frames a second; the average and the worst
+  // frame of the last 2 s; hitches (frames over 50 ms) in the last 10 s; how long this frame's own work took (logic =
+  // walking, camera, fog and the rest of main.js; world = the rooms' update; pick = the tap ring's check; render =
+  // handing the scene to the GPU). The GPU's own time shows only as the gap between frames, "gpu/wait": if that is the
+  // big number the picture is too heavy (try RES or PS1); if work is, it is the code. Draw calls, meshes, triangles;
+  // the picture size; where you are. A graph of the last 120 frames (lines at 60 and 30 fps; red = a hitch). Then the
+  // last hitches, newest first, with where you were and which part was slow. The buttons switch the costly things off
+  // one at a time to find which it is; COPY puts the whole report on the clipboard to send.
+  const dbg = (function () {
+    const el = document.createElement("div"); el.id = "dbg"; el.hidden = true;
+    el.innerHTML = `<pre></pre><canvas width="240" height="60"></canvas><div class="b"><button data-d="ps1">PS1</button><button data-d="crt">CRT</button><button data-d="dust">DUST</button><button data-d="res">RES</button><button data-d="copy">COPY</button><button data-d="x">CLOSE</button></div><pre class="h"></pre>`;
+    document.body.appendChild(el);
+    const pre = el.querySelector("pre"), hpre = el.querySelector("pre.h"), cv = el.querySelector("canvas"), g = cv.getContext("2d");
+    const N = 120, ft = new Float32Array(N); let fi = 0;
+    const log = [], hist = [];
+    let inst = null, f0 = 0, marks = {}, parts = {}, lastParts = {}, lastWork = 0, uiN = 0;
+    const startT = performance.now();
+    const clock = () => { const s = ((performance.now() - startT) / 1000) | 0; return ((s / 60) | 0) + ":" + String(s % 60).padStart(2, "0"); };
+    const D = {
+      on: false,
+      set(v) {
+        D.on = v; el.hidden = !v; const f = document.querySelector("#fps"); if (f && v) f.hidden = true;
+        if (v && !inst) { try { inst = new BABYLON.SceneInstrumentation(scene); } catch (e) { inst = null; } }
+      },
+      note(s) { log.unshift(clock() + "  " + s); if (log.length > 8) log.length = 8; },
+      begin(now, dtRaw) {
+        const ms = dtRaw * 1000; ft[fi] = ms; fi = (fi + 1) % N; hist.push([now, ms]); while (hist.length && now - hist[0][0] > 10000) hist.shift();
+        if (ms > 50 && now - startT > 3000 && !document.hidden) {
+          const slow = Object.entries(lastParts).sort((a, b) => b[1] - a[1])[0];
+          D.note(ms.toFixed(0) + "ms " + (ROOMS[room] ? ROOMS[room].label.replace(/^\d+ · /, "") : "") + " z" + P.z.toFixed(0) + " work " + lastWork.toFixed(0) + (slow ? " (" + slow[0] + " " + slow[1].toFixed(0) + ")" : "") + " gpu/wait " + Math.max(0, ms - lastWork).toFixed(0));
+        }
+        f0 = now; marks = {}; parts = {};
+      },
+      mark(k, end) {
+        const n = performance.now();
+        if (end) { parts[k] = n - marks[k]; return; }
+        marks[k] = n; if (k === "render") parts.logic = n - f0 - (parts.world || 0) - (parts.pick || 0);
+      },
+      end() {
+        const n = performance.now(); parts.render = n - (marks.render || n); lastWork = n - f0; lastParts = parts;
+        if (++uiN % 15) return;
+        let sum = 0, cnt = 0, worst = 0;
+        for (let i = 0; i < N; i++) { const v = ft[i]; if (v > 0) { sum += v; cnt++; worst = Math.max(worst, v); } }
+        const avg = sum / Math.max(1, cnt), hitches = hist.filter((h) => h[1] > 50).length;
+        const dc = inst ? inst.drawCallsCounter.current : "?", tris = (scene.getActiveIndices() / 3) | 0, mem = performance.memory ? (performance.memory.usedJSHeapSize / 1048576).toFixed(0) + "MB" : "n/a";
+        const f1 = (v) => (v || 0).toFixed(1);
+        pre.textContent =
+          `${(1000 / avg).toFixed(0)} FPS  avg ${f1(avg)}ms  worst ${worst.toFixed(0)}ms\n` +
+          `hitches >50ms in 10s: ${hitches}\n` +
+          `work ${f1(lastWork)}ms = logic ${f1(parts.logic)} world ${f1(parts.world)} pick ${f1(parts.pick)} render ${f1(parts.render)}\n` +
+          `gpu/wait ~${f1(Math.max(0, avg - lastWork))}ms\n` +
+          `draws ${dc}  meshes ${scene.getActiveMeshes().length}  tris ${tris}\n` +
+          `picture ${engine.getRenderWidth()}x${engine.getRenderHeight()} ${PS1.enabled ? PS1.lines + " lines" : "full res"} ${cfg.render.toUpperCase()} dpr ${devicePixelRatio}\n` +
+          `${ROOMS[room] ? ROOMS[room].label : ""}  x${P.x.toFixed(1)} y${P.y.toFixed(1)} z${P.z.toFixed(1)}  heap ${mem}`;
+        hpre.textContent = log.join("\n");
+        g.clearRect(0, 0, 240, 60);
+        for (let i = 0; i < N; i++) { const v = ft[(fi + i) % N], h = Math.min(60, v * 0.9); g.fillStyle = v > 50 ? "#ff5040" : v > 34 ? "#ffc040" : "#6dffb0"; g.fillRect(i * 2, 60 - h, 2, h); }
+        g.fillStyle = "rgba(255,255,255,0.4)"; g.fillRect(0, 60 - 16.7 * 0.9, 240, 1); g.fillRect(0, 60 - 33.3 * 0.9, 240, 1);
+      },
+      report() { return pre.textContent + "\n--- hitches ---\n" + log.join("\n") + "\n--- " + navigator.userAgent + "  " + innerWidth + "x" + innerHeight; },
+    };
+    el.addEventListener("click", (e) => {
+      const b = e.target.closest("button"); if (!b) return; e.stopPropagation(); const k = b.dataset.d;
+      if (k === "ps1") { PS1.enabled = !PS1.enabled; sizeRender(); b.classList.toggle("off", !PS1.enabled); D.note("PS1 look " + (PS1.enabled ? "on" : "off")); }
+      if (k === "crt") { setOpt("crt"); b.classList.toggle("off", cfg.crt !== "on"); D.note("CRT overlay " + cfg.crt); }
+      if (k === "dust" && dust) { const on = !dust.isStarted(); if (on) dust.start(); else dust.stop(); b.classList.toggle("off", !on); D.note("dust/snow " + (on ? "on" : "off")); }
+      if (k === "res") { lineI = (lineI + 1) % LINES.length; PS1.lines = 0; setLines(LINES[lineI]); b.textContent = "RES " + LINES[lineI]; D.note("picture " + LINES[lineI] + " lines"); }
+      if (k === "copy") {
+        const r = D.report(); console.log(r);
+        const done = (t) => { b.textContent = t; setTimeout(() => (b.textContent = "COPY"), 1500); };
+        if (navigator.clipboard) navigator.clipboard.writeText(r).then(() => done("COPIED"), () => done("IN CONSOLE")); else done("IN CONSOLE");
+      }
+      if (k === "x") { D.set(false); opt.set("debug", 0); buildIndex(); }
+    });
+    ["pointerdown", "pointerup", "pointermove"].forEach((ev) => el.addEventListener(ev, (e) => e.stopPropagation()));
+    return D;
+  })();
+
   // ---------------- frame ----------------
   let lastT = performance.now(), labAcc = 0;
   const seenRoom = {};
+  const fpsEl = params.has("fps") ? $("#fps") : null; let fpsN = 0, fpsT = 0; if (fpsEl) fpsEl.hidden = false;
+  if (params.has("debug") || +opt.get("debug", 0)) dbg.set(true);
   function frame() {
     const now = performance.now(), dtRaw = (now - lastT) / 1000, dt = Math.min(0.05, dtRaw); lastT = now;
+    if (dbg.on) dbg.begin(now, dtRaw);
     const t = now / 1000;
     if (entered && !panel && sheet.hidden) perfWatch(dtRaw);
-    if (entered && !panel && !cut) { if (glide) glideStep(dt); else walkStep(dt); }
+    if (fpsEl) { fpsN++; fpsT += dtRaw; if (fpsT > 0.5) { fpsEl.textContent = Math.round(fpsN / fpsT) + " FPS · " + (ROOMS[room] ? ROOMS[room].label : "") + " · " + PS1.lines + " LINES · z " + P.z.toFixed(0); fpsN = 0; fpsT = 0; } }
+    if (entered && !panel && !cut) { if (glide) glideStep(dt); else if (world.fx.pull) pullStep(dt); else walkStep(dt); }
     room = world.roomAt(P.x, P.y, P.z);
     if (room !== lastRoom) {
       lastRoom = room;
@@ -585,6 +737,20 @@
       const cp = Math.cos(-P.pitch);
       dir = new V3(Math.sin(P.a) * cp, Math.sin(-P.pitch), Math.cos(P.a) * cp);
     }
+    // a room can make you look (world.fx.look = { p: point, t: seconds }): the view swings there and holds, and your own
+    // heading goes with it, so when it lets go you are still looking at it (her shattering, hall.js)
+    if (world.fx.look) { const L = world.fx.look; world.fx.look = null; st.force = { p: L.p.clone(), follow: L.follow || null, t0: t, dur: L.t || 2.5 }; }      // follow(): a point that moves (the drum coming down)
+    if (st.force) {
+      const k = (t - st.force.t0) / st.force.dur;
+      if (k >= 1) st.force = null;
+      else {
+        if (st.force.follow) { const q = st.force.follow(); if (q) st.force.p.addInPlace(q.subtract(st.force.p).scale(Math.min(1, dt * 3))); }      // v38: eased, never a jump
+        const to = st.force.p.subtract(camera.position).normalize(), w = Math.min(1, k * 5), e = w * w * (3 - 2 * w);
+        dir = V3.Lerp(dir.normalize(), to, e);
+        const ta = Math.atan2(to.x, to.z), da = Math.atan2(Math.sin(ta - P.a), Math.cos(ta - P.a)), f = Math.min(1, dt * 2.4);
+        P.a += da * f; P.pitch += (-Math.asin(Math.max(-1, Math.min(1, to.y))) - P.pitch) * f;
+      }
+    }
     st.fk = st.focus ? Math.min(1, st.fk + dt * 2.2) : Math.max(0, st.fk - dt * 2.6);
     if (st.fk > 0 && st.fp) {
       const e = st.fk * st.fk * (3 - 2 * st.fk);
@@ -606,13 +772,13 @@
     let F = rk > 0 ? ENV.fog.map((v, i) => (i < 3 ? v + (RF[i] - v) * rk : v)) : ENV.fog;
     // through the shutter from the reliquary into the hall the air changes over a few metres (z 41..55), not at
     // the room line: otherwise the hall is black from the doorway and turns pale in one step as you cross it
-    if ((room === 2 || room === 3) && P.z > 41 && P.z < 55) {
-      const k0 = (P.z - 41) / 14, k = k0 * k0 * (3 - 2 * k0), A = ROOMS[2].fog, B = room === 3 ? F : ROOMS[3].fog;
+    if ((room === 2 || room === 3) && P.z > 37 && P.z < 46) {      // v40: by the hall door it is all hall air (was z 41..55: it fogged up only once you were in)
+      const k0 = (P.z - 37) / 9, k = k0 * k0 * (3 - 2 * k0), A = ROOMS[2].fog, B = room === 3 ? F : ROOMS[3].fog;
       F = A.map((v, i) => v + (B[i] - v) * k);
     }
     const nightBoost = world.setNight && room === 3 ? 1.25 : 1, fk = Math.min(1, dt * 1.6);
     for (let i = 0; i < 4; i++) fog[i] += (F[i] - fog[i]) * fk;
-    scene.fogColor.set(fog[0], fog[1], fog[2]); world.fx.snow = cfg.weather === "snow"; world.fx.her = cfg.her; fogK += ((cfg.weather !== "snow" && ENV === ROOMS[0] ? 1.55 : 1) - fogK) * fk;
+    scene.fogColor.set(fog[0], fog[1], fog[2]); world.fx.snow = cfg.weather === "snow"; world.fx.her = cfg.her; fogK += ((ENV === ROOMS[0] ? 1.55 : 1) - fogK) * fk;      // v40: snow too (was fog only): thick outside, so the nave is blown out until you are in
     scene.fogDensity = fog[3] * nightBoost * fogK;
     scene.clearColor.set(fog[0], fog[1], fog[2], 1);
     const SK = skyOf(ENV), ps = PS1.sky;
@@ -630,7 +796,9 @@
 
     if (st.glitch > 0) { st.glitch -= dt; PS1.colorBits = st.glitch > 0 ? 3 : cfg.bits; PS1.wobble = st.glitch > 0 ? 1 : 0; ps1.setRenderSize(engine.getRenderWidth(), engine.getRenderHeight()); }
 
+    if (dbg.on) dbg.mark("world");
     world.update(dt, t, camera.position, room, camera);
+    if (dbg.on) dbg.mark("world", 1);
     if (SOUND.on) SOUND.setDepth(Math.min(1, -P.y / 56));
     if (FX.kick > 0) { st.glitch = Math.max(st.glitch, FX.kick); FX.kick = 0; }
     if (FX.shake > 0) { st.shake = Math.max(st.shake, FX.shake); FX.shake = 0; if (navigator.vibrate) navigator.vibrate([30, 20, 60]); }
@@ -649,9 +817,11 @@
     if (labAcc > 0.2) {
       labAcc = 0; const n = glide ? "" : ROOMS[room].label;
       if (lab.dataset.want !== n) { lab.dataset.want = n; lab.classList.add("swap"); setTimeout(() => { lab.textContent = lab.dataset.want; lab.classList.remove("swap"); }, 350); }
-      reticleCheck();
+      if (dbg.on) dbg.mark("pick"); reticleCheck(); if (dbg.on) dbg.mark("pick", 1);
     }
+    if (dbg.on) dbg.mark("render");
     scene.render();
+    if (dbg.on) dbg.end();
   }
 
   window.__site = { P, st, scene, get world() { return world; }, get solved() { return solved; }, get room() { return room; }, get panel() { return panel; }, get glide() { return glide; }, enter, PS1, tapAt, react, openPanel, closePanel, placeAt, travel, keys, joy, get cut() { return cut; }, get pace() { return pace; }, closeSecret, cfg, setOpt, gait, get stepOff() { return stepOff; }, camera };

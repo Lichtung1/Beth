@@ -69,6 +69,12 @@ a { color: inherit; }
 #boot .name { font: 300 clamp(40px, 12vw, 80px)/1 var(--serif); letter-spacing: 0.5em; text-indent: 0.5em; }
 #boot .go { display: flex; flex-direction: column; align-items: center; gap: 14px; }
 #boot .go[hidden] { display: none; }
+/* the loading bar under the name (js/loader.js, then main.js): a hairline that fills, a small word under it */
+#boot .load { display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(220px, 56vw); transition: opacity 0.6s; }
+#boot .load b { display: block; width: 100%; height: 1px; background: rgba(233,236,240,0.12); overflow: hidden; }
+#boot .load i { display: block; height: 100%; width: 0; background: var(--ink); transition: width 0.25s linear; }
+#boot .load span { font: 10px "Tiny5", var(--mono); letter-spacing: 0.2em; color: var(--dim); text-transform: uppercase; }
+#boot .load.done { opacity: 0; height: 0; margin: -15px 0; pointer-events: none; }
 #boot .go button { font-size: 12px; padding: 10px 18px; }
 #boot .go .quiet { color: var(--dim); font-size: 10px; }
 #nogl { position: fixed; inset: 0; display: grid; place-items: center; }
@@ -192,3 +198,74 @@ body.crt-off #crt { display: none; }
 #sheet ul.opts button { padding: 9px 0; text-transform: uppercase; }
 #sheet ul.opts button.val { font: 10px "Tiny5", var(--mono); letter-spacing: 0.2em; -webkit-font-smoothing: none; padding: 8px 10px 7px; box-shadow: 0 0 0 1px rgba(233,236,240,0.35); min-width: 64px; text-align: center; }
 #sheet h2:first-child { margin-top: 0; }
+
+/* the pointer to the menu: next to MENU, on whichever side it is, until the menu has been opened once (main.js) */
+#menuhint { position: absolute; bottom: calc(var(--b) - 3px); right: 82px; pointer-events: none; opacity: 0; transition: opacity 0.8s;
+  font: 10px "Tiny5", var(--mono); letter-spacing: 0.2em; color: var(--ink); white-space: nowrap;
+  background: rgba(10,12,16,0.72); border: 1px solid rgba(233,236,240,0.18); padding: 6px 8px 5px; }
+#menuhint b { font-weight: normal; display: inline-block; animation: menuNudge 1.6s ease-in-out infinite; }
+#menuhint b::after { content: " \2192"; }
+body.stick-r #menuhint { right: auto; left: 82px; }
+body.stick-r #menuhint b::after { content: ""; }
+body.stick-r #menuhint b::before { content: "\2190 "; }
+#menuhint.on { opacity: 1; }
+@keyframes menuNudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(4px); } }
+body.stick-r #menuhint b { animation-name: menuNudgeL; }
+@keyframes menuNudgeL { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-4px); } }
+body.panel-open #menuhint { visibility: hidden; }
+/* ?fps: frames a second, where you are, the render height. For finding the slow places on a phone. */
+#fps { position: fixed; top: calc(var(--t) + 26px); left: 8px; z-index: 30; font: 10px "Tiny5", var(--mono); letter-spacing: 0.1em; color: #6dffb0; background: rgba(0,0,0,0.5); padding: 3px 5px; pointer-events: none; }
+
+/* the maker's credit (BAND menu), lit when the easter egg opens it */
+#sheet .credit.maker { margin-top: 10px; }
+#sheet .credit.maker a { color: inherit; }
+#sheet .credit.maker.lit { color: #c9d6f2; text-shadow: 0 0 8px rgba(160,190,255,0.8); transition: color 0.4s, text-shadow 0.4s; }
+/* DEBUG (OPTIONS > Debug, or ?debug) */
+#dbg { position: fixed; top: calc(var(--t) + 26px); left: 6px; z-index: 40; max-width: calc(100vw - 12px); font: 9px/1.35 var(--mono); color: #6dffb0; background: rgba(0,0,0,0.62); padding: 4px 5px; }
+#dbg[hidden] { display: none; }
+#dbg pre { margin: 0; white-space: pre-wrap; font: inherit; pointer-events: none; }
+#dbg pre.h { color: #ffb0a0; margin-top: 3px; }
+#dbg canvas { display: block; width: 240px; height: 60px; margin-top: 3px; pointer-events: none; }
+#dbg .b { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+#dbg button { font: 9px var(--mono); color: #6dffb0; background: rgba(109,255,176,0.12); border: 1px solid rgba(109,255,176,0.4); padding: 5px 7px; }
+#dbg button.off { color: #ff8070; border-color: rgba(255,128,112,0.5); }
+
+/* v37: the labels for the controls, bigger (they were 10 px) */
+#hint { font-size: 15px; padding: 8px 11px 7px; }
+#hint span { margin-top: 7px; font-size: 12px; }
+#menuhint { font-size: 13px; padding: 8px 10px 7px; }
+#index { font-size: 13px; }
+#sound { font-size: 11px; }
+/* v37: under the ring when it is on something you can work: TAP TO INTERACT (phone) / CLICK · OR PRESS E (keyboard) */
+#act { position: absolute; left: 50%; top: calc(50% + 16px); transform: translateX(-50%); white-space: nowrap; pointer-events: none;
+  font: 11px/1 "Tiny5", var(--mono); letter-spacing: 0.18em; color: var(--ink); background: rgba(8,10,14,0.55); padding: 5px 7px 4px;
+  opacity: 0; transition: opacity 0.25s; }
+#act.on { opacity: 0.9; }
+body.panel-open #act { visibility: hidden; }
+/* v37 THE START: the menu open over the title, ENTER beside it */
+#sheet.intro { z-index: 25; padding-bottom: calc(var(--b) + 110px); }
+#start { position: fixed; z-index: 26; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 10px;
+  padding: 18px 16px calc(var(--b) + 10px); background: linear-gradient(rgba(12,13,15,0), rgba(12,13,15,0.96) 30%); }
+#start[hidden] { display: none; }
+#start button { font: 300 26px/1 var(--serif); letter-spacing: 0.45em; text-indent: 0.45em; padding: 12px 34px; border: 1px solid rgba(233,236,240,0.6); animation: breathe 2.6s ease-in-out infinite; }
+#start button.quiet { font: 10px var(--mono); letter-spacing: 0.16em; text-indent: 0; padding: 6px 10px; border: 0; color: var(--dim); animation: none; }
+@media (min-width: 820px) {
+  #sheet.intro { padding-right: 300px; padding-bottom: calc(var(--b) + 20px); }
+  #start { left: auto; right: 0; top: 0; width: 290px; justify-content: center; background: linear-gradient(90deg, rgba(12,13,15,0), rgba(12,13,15,0.96) 22%); }
+}
+#sheet.intro { background: rgba(11,12,14,0.97); }
+body.intro #boot .go, body.intro #boot .name { visibility: hidden; }
+/* v38: MENU much bigger (it was 10 px, then 13): easy to find and hit with a thumb */
+#index { font: 300 34px/1 var(--serif); letter-spacing: 0.24em; padding: 12px 14px; bottom: calc(var(--b) - 10px); text-shadow: 0 1px 3px rgba(0,0,0,0.8), 0 0 10px rgba(0,0,0,0.5); }
+#index::before { width: 22px; height: 15px; margin-right: 12px; border-top-width: 2px; border-bottom-width: 2px; background: linear-gradient(currentColor, currentColor) 0 50% / 100% 2px no-repeat; vertical-align: 2px; }
+#menuhint { right: 190px; bottom: calc(var(--b) + 6px); }
+body.stick-r #menuhint { right: auto; left: 190px; }
+
+/* v40: ENTER pulses: it swells and glows, the border breathing with it */
+#start button:not(.quiet), #boot .go button:not(.quiet) { animation: enterPulse 1.5s ease-in-out infinite; }
+@keyframes enterPulse {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(233,236,240,0); border-color: rgba(233,236,240,0.55); text-shadow: 0 0 0 rgba(233,236,240,0); }
+  50% { transform: scale(1.08); box-shadow: 0 0 22px 4px rgba(200,220,255,0.35), inset 0 0 12px rgba(200,220,255,0.2); border-color: rgba(233,236,240,1); text-shadow: 0 0 12px rgba(220,235,255,0.9); }
+}
+#boot .go button:not(.quiet) { border: 1px solid rgba(233,236,240,0.6); }
+#menuhint { display: none !important; }

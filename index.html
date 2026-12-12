@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b0c0e">
 <title>BETH</title>
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="css/fonts.css">
 <link rel="stylesheet" href="css/hud.css">
 </head>
@@ -21,11 +22,14 @@
   <div id="chapter"><div class="t"></div><div class="s"></div></div>
   <p id="frag"></p>
   <div id="reticle"></div>
+  <div id="act" aria-hidden="true"></div>
   <div id="joy" aria-label="Walk">
     <div id="hint"></div>
     <div class="pad"><i class="n"></i><i class="s"></i><i class="w"></i><i class="e"></i><span id="stick"></span></div>
   </div>
   <button id="index" type="button">MENU</button>
+  <div id="menuhint" aria-hidden="true"><b>BAND · RECORD · SHOWS</b></div>
+  <div id="fps" hidden></div>
 </div>
 
 <div id="panel" hidden>
@@ -41,6 +45,7 @@
 <section id="sheet" hidden>
   <button id="sheet-close" type="button" aria-label="Close">CLOSE</button>
   <div id="sheet-body"></div>
+  <div id="start" hidden><button type="button" data-sound="1">ENTER</button><button type="button" data-sound="0" class="quiet">enter without sound</button></div>
 </section>
 
 <div id="secret" hidden>
@@ -54,6 +59,7 @@
 
 <div id="boot">
   <div class="name">BETH</div>
+  <div class="load" id="load"><b><i></i></b><span>loading</span></div>
   <div class="go" id="go" hidden>
     <button type="button" data-sound="1">enter</button>
     <button type="button" data-sound="0" class="quiet">enter without sound</button>
@@ -61,22 +67,7 @@
 </div>
 <div id="nogl" hidden>This needs WebGL.</div>
 
-<script src="vendor/babylon.js"></script>
-<script src="vendor/babylon.glTF2FileLoader.min.js"></script>
-<script src="js/assets.js"></script>
-<script src="js/content.js"></script>
-<script src="js/pixel.js"></script>
-<script src="js/water.js"></script>
-<script src="js/panelkit.js"></script>
-<script src="js/textures.js"></script>
-<script src="js/ps1.js"></script>
-<script src="js/kit.js"></script>
-<script src="js/world.js"></script>
-<script src="js/rooms/church.js"></script>
-<script src="js/rooms/stairwell.js"></script>
-<script src="js/rooms/reliquary.js"></script>
-<script src="js/rooms/hall.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/main.js"></script>
+<script src="js/sizes.js"></script>
+<script src="js/loader.js"></script>
 </body>
 </html>

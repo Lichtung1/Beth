@@ -131,7 +131,7 @@ function installPS1(scene, engine) {
     m.onBindObservable.add(() => {
       const e = m.getEffect(); if (!e) return;
       const on = PS1.enabled, lv = Math.pow(2, PS1.colorBits) - 1;
-      e.setFloat('dwAff', on ? PS1.warp : 0);
+      e.setFloat('dwAff', on && !m._dwNoWarp ? PS1.warp : 0);      // m._dwNoWarp: no texture sliding on this one (the far city's faces are too big for it)
       const L = m._dwLine, lo = L && LINING.enabled ? L.o * LINING.factor : 0;
       e.setFloat4('dwLine', lo, L ? L.c[0] : 0, L ? L.c[1] : 0, L ? L.c[2] : 0); e.setFloat('dwLineSeed', L ? L.seed : 0);
       const K = PS1.sky, dl = Math.hypot(K.dir[0], K.dir[1]) || 1;

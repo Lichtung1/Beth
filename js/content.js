@@ -24,8 +24,8 @@ window.SITE = {
   // the order you find them. Six pieces.
   writing: ["stay", "until", "the", "lights", "go", "out"],
 
-  // what the CRT says on its text channel
-  crt: ["are you still there", "I can hear you", "say it again"],
+  // what the big screen in THE DESCENT says, now and then, small, under the cross (one time in three)
+  crt: ["are you still there", "come down", "it's almost dark"],
 
   // RELIQUARY. With this many candles lit, the powered CRT shows the mark (an inverted cross). Not needed for anything.
   channel: 7,
@@ -33,7 +33,7 @@ window.SITE = {
   // her screen. A video file works on the hosted site (or a local server), not from a
   // double-clicked index.html: browsers block that. Until then, a placeholder plays these lines.
   video: "",                    // e.g. "media/beth.mp4"
-  videoLines: ["I kept the tape", "you were warmer then", "don't wait up"],
+  videoLines: ["stay with me", "it's almost dark", "don't look away"],      // under her film, on every screen in the HALL once she wakes
 
   lines: {
     dark: "there you are",                                     // the foot of the descent, the last light gone
@@ -44,10 +44,12 @@ window.SITE = {
     tooMuch: "too much",                                       // the breaker trips
     notEnough: "not enough",                                   // the CRT flickers and dies
     dead: "",                                                  // tapping the CRT before it has power
-    near: "she sees you",                                      // HALL: her screen clears as you come near (placeholder)
-    opened: "walk into the red",                               // HALL: the red line opens (placeholder)
+    near: "stay with me",                                      // HALL: she wakes as you come near
+    opened: "come with me",                                    // HALL: the red opens
+    last: "don't look away",
+    ring: "stay with me",                                    // HALL: drawn into the ring where she stood, as the static comes                                   // HALL: the cables let go and the weight comes down on her
     grate: "behind the altar, stone moves",                      // the tower's lights line up
-    beth: ["no", "not yet", "you can't", "further"],           // tapping her
+    beth: ["not yet", "closer", "stay", "please"],              // tapping her
     night: "she's closer at night",                            // between midnight and 4am
   },
 
@@ -83,6 +85,9 @@ window.SITE = {
     ],
     credit: "Placeholder: site and artwork credits, label, year.",
   },
+  // who built the site: shown at the foot of the BAND menu, and hidden in the world (the maker's plate under the big
+  // screen in THE DESCENT: tap it once and the screen shows it, tap again and this credit opens)
+  maker: { name: "George Dyck", site: "https://www.georgedyck.com", siteLabel: "georgedyck.com", handle: "@void.raster", ig: "https://www.instagram.com/void.raster/", line: "built by george dyck · @void.raster" },
   release: { title: "New album", note: "2027", url: "#" },
   releases: [
     { title: "Release one", year: "2023", format: "Cassette", url: "#" },

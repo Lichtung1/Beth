@@ -1,5 +1,7 @@
 # Credits
 
+Site design and build: George Dyck (https://www.georgedyck.com, Instagram @void.raster, https://www.instagram.com/void.raster/).
+
 Models used (Creative Commons Attribution 4.0, http://creativecommons.org/licenses/by/4.0/), reduced and recoloured for this site.
 Keep this list somewhere visitors can reach it.
 

@@ -92,7 +92,9 @@ BETH_ROOM(1, function (K) {
   K.hole(floor, { x0: -MX - 0.3, x1: MX + 0.3, z0: Z0, z1: ZB + 0.3 });
   K.hole(floor, { x0: -1.9, x1: 1.9, z0: ZB1 - 0.3, z1: ZF - 0.1 });
   K.W(-2.4, 2.4, 19.9, 21.8, SF, SF, null, () => doorK > 0.8);                                          // through the door to the reliquary, once it has opened
-  K.look({ x: 0, y: SF + 2, z: 20, r: 60, when: (x, y, z) => y < CEIL && z < 19 });
+  K.look({ x: 0, y: SF + 1.65, z: 20, r: 60, when: (x, y, z) => y < CEIL && z < 19 });      // v39: at eye height (SF + 2 tipped you up at the door, the "flick" into the reliquary)
+  // turned round on landing A, the view tips down the side flight you are facing, to landing B, so you see the way on
+  [-1, 1].forEach((s) => K.look({ x: s * (MX + FX) / 2, y: YB + 2.6, z: ZB - 0.5, r: 40, arc: 0.9, when: (x, y, z) => y < YA + 2.4 && y > YB + 1.6 && z > ZA - 3.5 && z < ZB - 0.5 }));
 
 
   // ---------------- the floor of the void: ribs, the stacks, cables ----------------
@@ -134,6 +136,45 @@ BETH_ROOM(1, function (K) {
   const lineM = glowM("dLine", new C3(0.17, 0.2, 0.29));   // silver: green is kept for the door
   [-1, 1].forEach((s) => plane(0.07, 19.5 - ZF - 0.3, s * 2.3, SF + 0.015, (ZF + 0.3 + 19.5) / 2, lineM, Math.PI / 2));
 
+  // THE MIST (the egg chamber in Alien): a layer of cold haze lying over the floor of the void at about the height of
+  // the stacks, so from the stair you look down onto a sheet of pale blue with their tops and lamps standing out of
+  // it, and on the floor you walk with it at your chest. Three sheets of drifting noise that add light; no fog maths.
+  const mistC = TEX.canvas(128, 128);
+  { const g = mistC.getContext("2d"), im = g.createImageData(128, 128), rnd = TEX.rng(77);
+    const oct = [8, 16, 32].map((n) => ({ n, v: [...Array(n * n)].map(() => rnd()) }));
+    const val = (o, x, y) => { const n = o.n, fx = x / 128 * n, fy = y / 128 * n, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+      const a = (i, j) => o.v[((j + n) % n) * n + ((i + n) % n)], sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
+      return (a(x0, y0) * (1 - sx) + a(x0 + 1, y0) * sx) * (1 - sy) + (a(x0, y0 + 1) * (1 - sx) + a(x0 + 1, y0 + 1) * sx) * sy; };
+    for (let y = 0; y < 128; y++) for (let x = 0; x < 128; x++) {
+      const v = val(oct[0], x, y) * 0.55 + val(oct[1], x, y) * 0.3 + val(oct[2], x, y) * 0.15, k = Math.round(255 * Math.pow(Math.max(0, v - 0.18) / 0.82, 1.6)), i = (y * 128 + x) * 4;
+      im.data[i] = im.data[i + 1] = im.data[i + 2] = k; im.data[i + 3] = 255; }
+    g.putImageData(im, 0, 0); }
+  const MZ0 = Z0 + 1.4, MZ1 = 19.6, mists = [[1.45, 0.3, 1.4, 0.011, 0.004], [2.0, 0.26, 2.1, -0.007, 0.006], [2.55, 0.2, 3.0, 0.005, -0.009]].map(([h, k, sc, vx, vz], i) => {
+    const t = new BABYLON.DynamicTexture("mistT" + i, mistC, scene, false, BABYLON.Texture.BILINEAR_SAMPLINGMODE); t.update(); t.wrapU = t.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; t.uScale = sc; t.vScale = sc * (MZ1 - MZ0) / 23.2;
+    const m = new BABYLON.StandardMaterial("mist" + i, scene); m.disableLighting = true; m.diffuseTexture = t; m.diffuseColor = C3.Black(); m.specularColor = C3.Black();
+    m.emissiveColor = new C3(0.26, 0.4, 0.8).scale(k); m.alphaMode = BABYLON.Engine.ALPHA_ADD; m.alpha = 0.999; m.disableDepthWrite = true; m.backFaceCulling = false; m.fogEnabled = false;
+    const p = mesh.CreatePlane("mist", { width: 23.2, height: MZ1 - MZ0 }, scene); p.rotation.x = Math.PI / 2; p.position.set(0, SF + h, (MZ0 + MZ1) / 2); p.material = m; p.isPickable = false;
+    return { t, m, vx, vz, base: m.emissiveColor.clone() };
+  });
+  function mistStep(dt, t) { mists.forEach((q, i) => { q.t.uOffset = (q.t.uOffset + q.vx * dt) % 1; q.t.vOffset = (q.t.vOffset + q.vz * dt) % 1; q.m.emissiveColor.copyFrom(q.base.scale(0.85 + 0.15 * Math.sin(t * 0.2 + i * 2))); }); }
+
+  // THE STACKS' FACES: a strip of tiny status lights high on the face of each one you come down toward, cold, most
+  // burning steady, some blinking, a few dead; three patterns shared round the twelve. Each row's go out with its lamps.
+  const rackC = [0, 1, 2].map(() => TEX.canvas(24, 6)), rackT = rackC.map((c) => K.dyn(c));
+  const rackOn = rackT.map((t, k) => { const m = K.glow("rackOn" + k, C3.Black()); m.emissiveTexture = t; m.fogEnabled = false; return m; });      /* black: an emissive texture adds to the colour */
+  const rackOff = K.glow("rackOff", new C3(0.01, 0.012, 0.016));
+  const rackBits = [0, 1, 2].map(() => [...Array(36)].map(() => ({ on: Math.random() < 0.7, rate: Math.random() < 0.2 ? 4 + Math.random() * 8 : Math.random() < 0.5 ? 0.3 : 0, dead: Math.random() < 0.12, c: Math.random() < 0.85 ? [150, 170, 210] : [235, 240, 255] })));
+  const strips = [];
+  ROWS.forEach((z, r) => COLS.forEach((x, c) => { const h = 2.1 + ((r * 5 + c * 3) % 4) * 0.22; strips.push({ p: plane(0.6, 0.15, x - 0.05, SF + 0.14 + h - 0.48, z - 0.43, rackOn[(r + c) % 3]), r, k: (r + c) % 3 }); }));
+  let rackAcc = 0;
+  function rackStep(dt, t) {
+    rackAcc += dt; if (rackAcc < 0.09) return; rackAcc = 0;
+    rackC.forEach((cv, k) => { const g = cv.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, 24, 6);
+      rackBits[k].forEach((b, i) => { if (b.rate && Math.random() < b.rate * 0.09) b.on = !b.on; if (b.dead || !b.on) return; const f = 0.35 + Math.random() * 0.15; g.fillStyle = `rgb(${b.c[0] * f | 0},${b.c[1] * f | 0},${b.c[2] * f | 0})`; g.fillRect((i % 12) * 2, ((i / 12) | 0) * 2, 1, 1); });
+      rackT[k].update(); });
+    strips.forEach((q) => { const off = leds.some((l) => l.r === q.r && l.off); q.p.material = off ? rackOff : rackOn[q.k]; });
+  }
+
   // ---------------- the screen on the back wall ----------------
   const BW = 10.4, BH = 7.8, BY = -35.3, BZf = Z0 + 3.1;                 // housing width, height, centre height, its front face
   const S_ = (...q) => K.slab("stacks", ...q);
@@ -152,12 +193,21 @@ BETH_ROOM(1, function (K) {
   K.box("stacks", 0.5, 0.12, 0.1, BW / 2 - 0.6, BY - BH / 2 - 0.25, BZf + 0.02);                                   // a plate under the glass, and its lamp
   const bigLamp = K.glow("bigLamp", new C3(0.8, 0.88, 1)); bigLamp.fogEnabled = false;
   { const p = mesh.CreatePlane("bl", { width: 0.16, height: 0.07 }, scene); p.position.set(BW / 2 - 0.6, BY - BH / 2 - 0.25, BZf + 0.08); p.material = bigLamp; p.isPickable = false; }
+  // THE MAKER'S PLATE (an easter egg, SITE.maker). The plate under the glass is the one thing on the landing you can
+  // touch that isn't the way on. Tap it: the screen stops what it is doing and shows who built the place (`makerT`
+  // s), and the line is said. Tap it again while it shows: the menu opens at the credit, with the links.
+  let makerT = 0;
+  if (S.maker) { const p = mesh.CreatePlane("makerPlate", { width: 1.5, height: 0.7 }, scene); p.position.set(BW / 2 - 0.6, BY - BH / 2 - 0.25, BZf + 0.12); p.visibility = 0; K.tap(p, "maker"); }
   const bigC = TEX.canvas(96, 72), bg = bigC.getContext("2d"), bigT = K.dyn(bigC), bigM = K.glow("bigCRT", C3.Black()); bigM.emissiveTexture = bigT; bigM.fogEnabled = false; bigM.backFaceCulling = false;
   { const p = mesh.CreatePlane("bigGlass", { width: BW, height: BH }, scene); p.position.set(0, BY, BZf - 0.2); p.rotation.y = Math.PI; p.material = bigM; p.isPickable = false; }
   const bigH = K.halo(new C3(0.085, 0.105, 0.16), 1); bigH.scaling.set(21, 16, 1); bigH.position.set(0, BY, BZf + 0.25);
   const bigFloor = K.halo(new C3(0.07, 0.088, 0.135), 1); bigFloor.scaling.set(9, 7, 1); bigFloor.position.set(0, YA + 0.04, ZA - 2.2); bigFloor.rotation.x = Math.PI / 2;   // its light on landing A
+  // its light thrown out into the haze over the void, toward the stair, dust turning in it; it dies with the screen
+  const screenShaft = K.shaft({ name: "screenShaft", p: new V3(0, BY, BZf + 0.3), u: new V3(BW * 0.45, 0, 0), v: new V3(0, BH * 0.45, 0), d: new V3(0, -7, 18), spread: 1.35, k: 0.075, color: new C3(0.62, 0.7, 0.95) });
+  K.motes([screenShaft], 70);
   // what it says: SITE.crt, a line at a time, typed out, held, wiped; snow and a ghost of the cross between
   const SAY = (S.crt && S.crt.length ? S.crt : ["are you still there"]).map((l) => { const out = [""]; String(l).split(" ").forEach((w) => { const i = out.length - 1; if ((out[i] + " " + w).trim().length > 15 && out[i]) out.push(w); else out[i] = (out[i] + " " + w).trim(); }); return out; });
+  let markOff = 0, markSet = false;                               // the mark's clock (drawBig), set as you come out of the ceiling
   let bigK = 1, bigOn = true, bigAcc = 0, bigDrawn = 1, sayI = 0, sayT0 = -1;
   // CAM 02. When you stand on landing A, under it, the screen stops showing the chapel and shows the landing instead,
   // from high behind you: the parapets, the two stair heads, the glow of the screen itself on the floor, and one
@@ -178,7 +228,21 @@ BETH_ROOM(1, function (K) {
     g.fillStyle = "rgba(0,0,0,0.34)"; for (let y = 0; y < H; y += 2) g.fillRect(0, y, W, 1);
     bigT.update();
   }
+  function drawMaker(t) {            // the plate's answer: snow, and who made this, as if the screen had a maker's card in it
+    const g = bg, W = 96, H = 72, M = S.maker;
+    g.fillStyle = "rgba(2,3,6,0.6)"; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 90; i++) { const v = 30 + Math.random() * 60; g.fillStyle = `rgb(${v * 0.75 | 0},${v * 0.85 | 0},${v | 0})`; g.fillRect((Math.random() * W) | 0, (Math.random() * H) | 0, 1, 1); }
+    const a = Math.min(1, (7 - makerT) * 3, makerT * 2) * (Math.random() < 0.06 ? 0.4 : 1);
+    const handle = String(M.handle || "").replace(/^@/, "").replace(/\./g, " ").toUpperCase();
+    PX.text(g, handle, W / 2, 30, { size: 9, color: "#e6eeff", align: "center", alpha: a });
+    PX.text(g, M.siteLabel || "", W / 2, 44, { size: 9, color: "#9fb0d0", align: "center", alpha: a * 0.85 });
+    if (makerT < 5.5) PX.text(g, "tap again", W / 2, 60, { size: 9, color: "#5c6a88", align: "center", alpha: a * (0.6 + 0.4 * Math.sin(t * 5)) });
+    g.fillStyle = "rgba(0,0,0,0.3)"; for (let y = 0; y < H; y += 2) g.fillRect(0, y, W, 1);
+    bigT.update();
+  }
   function drawBig(t) {
+    if (makerT > 0 && bigK >= 0.999) return drawMaker(t);
+    t -= markOff;                                                    // the mark's clock, set as you come out of the ceiling (update)
     const g = bg, W = 96, H = 72;
     g.fillStyle = "#020305"; g.fillRect(0, 0, W, H);
     if (bigK >= 0.999 && camYou > 0) return drawYou(t);
@@ -187,63 +251,107 @@ BETH_ROOM(1, function (K) {
       if (k > 0.02) { g.fillStyle = k > 0.35 ? "#222b3d" : "#e6eeff"; g.fillRect((W - w) / 2, (H - h) / 2, w, h); g.fillStyle = "#e6eeff"; g.fillRect((W - w) / 2, H / 2 - 0.5, w, 1); }
       return bigT.update();
     }
-    // The chapel above, as a camera high in the nave sees it: the cross of light in the end wall, its spill down
-    // the floor, the benches. Empty. The picture hunts and rolls a little; her words come up under it like subtitles.
-    const cx = W / 2 + (Math.random() < 0.05 ? ((Math.random() * 3) | 0) - 1 : 0), roll = Math.random() < 0.012 ? 6 + Math.random() * 20 : 0;
-    g.save(); g.translate(0, roll);
-    g.fillStyle = "#070910"; g.fillRect(0, -30, W, H + 30);
-    g.fillStyle = "rgba(150,172,215,0.07)"; g.beginPath(); g.moveTo(cx - 3, 47); g.lineTo(cx + 3, 47); g.lineTo(cx + 15, 72); g.lineTo(cx - 15, 72); g.fill();   // spill on the floor
-    for (let r = 0; r < 4; r++) { const y = 50 + r * 5, bw = 12 + r * 5, o = 5 + r * 3; g.fillStyle = "#11151f"; g.fillRect(cx - o - bw, y, bw, 2); g.fillRect(cx + o, y, bw, 2); }   // benches
-    const br = 0.86 + Math.sin(t * 7) * 0.05 + (Math.random() < 0.05 ? -0.3 : 0);
-    g.fillStyle = `rgba(165,188,232,${0.16 * br})`; g.fillRect(cx - 5, 5, 9, 43); g.fillRect(cx - 14, 28, 27, 9);
-    g.fillStyle = `rgba(232,240,255,${br})`; g.fillRect(cx - 2, 7, 3, 39); g.fillRect(cx - 11, 31, 21, 3);                                                        // the cross, arm low
-    g.restore();
-    for (let i = 0; i < 230; i++) { g.fillStyle = Math.random() < 0.3 ? "#6c7890" : "#2a3142"; g.fillRect((Math.random() * W) | 0, (Math.random() * H) | 0, 1 + ((Math.random() * 2) | 0), 1); }
-    if ((t * 1.2 | 0) % 2) { g.fillStyle = "#c9d4ea"; g.fillRect(W - 8, 4, 3, 3); }                                                                              // it is recording
-    if (sayT0 < 0) sayT0 = t;
-    const lines = SAY[sayI % SAY.length], age = t - sayT0, HOLD = 4.2, GAP = 3.4;
-    if (age > HOLD + GAP) { sayI++; sayT0 = t; }
-    if (age < HOLD) { const al = Math.max(0, Math.min(1, age * 2, (HOLD - age) * 2)), y0 = 67 - (lines.length - 1) * 8; lines.forEach((ln, i) => PX.text(g, ln, W / 2, y0 + i * 8, { size: 9, color: "#eef2fa", align: "center", alpha: al })); }
-    if (Math.random() < 0.12) { const y = (Math.random() * H) | 0; g.drawImage(bigC, 0, y, W, 4, ((Math.random() - 0.5) * 12) | 0, y, W, 4); }   // a tear
-    g.fillStyle = "rgba(0,0,0,0.34)"; for (let y = 0; y < H; y += 2) g.fillRect(0, y, W, 1);
-    const ry = (t * 14) % (H + 20) - 10; g.fillStyle = "rgba(190,205,240,0.1)"; g.fillRect(0, ry, W, 5);                                    // a band rolling down
+    // ON: it sleeps in dark snow, a slow phosphor that never quite clears (each frame lays only a veil of black over
+    // the last); every 16 s the mark surfaces out of the snow, made of the snow, and goes under again; one time in
+    // three one of her lines (SITE.crt) comes up under it, small and low. A tear, scan lines, a band rolling down,
+    // the corners dark like the glass is curved.
+    const cyc = t % 16, show = cyc > 5 && cyc < 12 ? Math.pow(Math.sin((cyc - 5) / 7 * Math.PI), 1.5) : 0;
+    g.fillStyle = "rgba(2,3,6,0.5)"; g.fillRect(0, 0, W, H);
+    for (let i = 0; i < 150; i++) { const v = 30 + Math.random() * 70; g.fillStyle = `rgb(${v * 0.75 | 0},${v * 0.85 | 0},${v | 0})`; g.fillRect((Math.random() * W) | 0, (Math.random() * H) | 0, 1, 1); }
+    if (show > 0.02) {
+      const cx = W / 2 + (Math.random() < 0.05 ? ((Math.random() * 3) | 0) - 1 : 0);
+      g.fillStyle = `rgba(150,170,225,${0.1 * show})`; g.fillRect(cx - 3, 8, 6, 48); g.fillRect(cx - 14, 38, 28, 5);
+      for (let i = 0; i < 420 * show; i++) {                                     // the mark, out of the snow
+        const onBar = Math.random() < 0.6, x = onBar ? cx - 2 + Math.random() * 4 : cx - 12 + Math.random() * 24, y = onBar ? 9 + Math.random() * 46 : 39 + Math.random() * 3;
+        const v = 150 + Math.random() * 105; g.fillStyle = `rgb(${v * 0.85 | 0},${v * 0.9 | 0},${v | 0})`; g.fillRect(x | 0, y | 0, 1, 1);
+      }
+      const L = SAY[((t / 48) | 0) % SAY.length];
+      if (((t / 16) | 0) % 3 === 2 && cyc > 7 && cyc < 11) L.forEach((ln, i) => PX.text(g, ln, W / 2, 62 - (L.length - 1 - i) * 8, { size: 9, color: "#c9d4ea", align: "center", alpha: 0.75 * Math.min(1, (cyc - 7) * 2, (11 - cyc) * 2) * (Math.random() < 0.08 ? 0.3 : 1) }));
+    }
+    if (Math.random() < 0.1) { const y = (Math.random() * H) | 0; g.drawImage(bigC, 0, y, W, 4, ((Math.random() - 0.5) * 10) | 0, y, W, 4); }   // a tear
+    g.fillStyle = "rgba(0,0,0,0.3)"; for (let y = 0; y < H; y += 2) g.fillRect(0, y, W, 1);
+    const ry = (t * 11) % (H + 20) - 10; g.fillStyle = "rgba(170,190,235,0.06)"; g.fillRect(0, ry, W, 6);   // a band rolling down
+    const vg = g.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.66); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,0.55)"); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+    if ((t * 1.2 | 0) % 2) { g.fillStyle = "#8d9ab4"; g.fillRect(W - 7, 4, 2, 2); }
     bigT.update();
   }
-  K.look({ x: 0, y: BY, z: BZf, r: 32, up: 0.55, when: (x, y, z) => bigOn && y < CEIL + 1.2 && y > YA + 1 && z < ST.z(112) && Math.abs(x) < 5 });   // on the way down to it, and standing under it
+  // v37 THE WAY DOWN, one look from the top of the altar stair to landing A (going down; going back up it is level):
+  // in the tunnel the view hangs low, on the treads (0.55 rad); from step 100 to 124, as the tunnel lets you out into
+  // the void, it lifts slowly onto THE SCREEN, and holds on it all the way down to the landing (tipping up to it, at
+  // most 0.42, as you come under it).
+  const smooth = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
+  K.look({ when: (x, y, z) => Math.abs(x) < 1.4 && z > ZA + 0.05 && z < ST.z(2) && y - 1.65 > YA + 0.25, p: (x, y, z, a) => {
+    if (Math.cos(a) > 0.3) return null;                                        // facing back up the stair
+    const i = (ST.z(0) - z) / ST.RUN, scr = bigOn ? Math.max(-0.42, -Math.atan2(BY - y, Math.max(0.5, z - BZf))) : 0.3;
+    const k = smooth(100, 124, i), land = smooth(144, 152.5, i);                // v38: the last four steps come down onto the landing
+    return (0.55 * (1 - k) + scr * k) * (1 - land) + 0.38 * land;
+  } });
+  // On landing A the view is level. Turned round toward a side flight, it tips down as you come up to the top of it
+  // (from 3 m short), so the way on opens up under you; on the flight the look above (to landing B) takes over.
+  // v39: from anywhere on the landing, heading anywhere near either flight's head (within ~95 degrees), it tips down as
+  // you go, from 5.5 m away to full (0.5) at 1 m: so turning round off the screen you are soon looking down the way on
+  K.look({ when: (x, y, z) => Math.abs(y - 1.65 - YA) < 0.3 && z > Z0 + 1 && z <= ZA + 0.05, p: (x, y, z, a) => {
+    let best = 0;
+    [-1, 1].forEach((s) => {
+      const hx = s * (MX + FX) / 2 - x, hz = ZA + 0.3 - z, d = Math.hypot(hx, hz);
+      const face = smooth(-0.1, 0.5, (Math.sin(a) * hx + Math.cos(a) * hz) / Math.max(0.01, d));
+      best = Math.max(best, 0.5 * face * smooth(5.5, 1, d));
+    });
+    return best;
+  } });
+  // v38 LANDING B: level, and coming up to the last flight (down the middle, to the door) it tips down at it from
+  // about 1.3 m short, so you see the steps before you take them
+  // v39 THE LAST FLIGHT: looking down the steps, easing up to the door over the last few
+  K.look({ when: (x, y, z) => Math.abs(x) < 1.7 && z > ZB1 + 0.05 && z < ZF + 0.5 && y - 1.65 < YB - 0.05 && y - 1.65 > SF + 0.05, p: (x, y, z, a) => {
+    if (Math.cos(a) < 0.3) return null;
+    return 0.45 * (1 - smooth(0.7, 1, (z - ZB1) / (ZF - ZB1)));
+  } });
+  K.look({ when: (x, y, z) => Math.abs(y - 1.65 - YB) < 0.3 && z > ZB - 0.2 && z <= ZB1 + 0.05, p: (x, y, z, a) => {
+    if (Math.cos(a) < 0.3 || Math.abs(x) > 2.2) return 0;
+    return 0.5 * smooth(ZB1 - 1.6, ZB1 - 0.1, z);
+  } });
 
   // ---------------- the congregation: monitors hung through the void ----------------
-  const HR = TEX.rng(203), bandGlass = [[], [], []];
-  const atlasC = [0, 1, 2].map(() => TEX.canvas(64, 48)), atlasT = atlasC.map((c) => K.dyn(c));
+  // The TV from blender/kit.blend (crt_body, crt_glass), 28 of them, each on its own cable from the ceiling, turned in
+  // to the axis and back up the way you come. They hang a little askew and turn and sway on their cables, slowly,
+  // one or two more than the rest. Most are dead glass; about a third still show something (snow, now and then the
+  // mark), one picture per band, and the bands go out rank by rank behind you as before. Instanced: a few draw calls.
+  const HR = TEX.rng(203), hung = [], kitCRT = K.kit && K.kit.crt && K.kit.crt.crt_body && K.kit.crt.crt_glass;
+  const bandC = [0, 1, 2].map(() => TEX.canvas(48, 36)), bandT = bandC.map((c) => { const t = K.dyn(c); if (kitCRT) { t.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; t.vScale = -1; } return t; });
+  const bandM = bandT.map((t, k) => { const m = K.glow("hung" + k, C3.Black()); m.emissiveTexture = t; m.fogEnabled = false; m.backFaceCulling = false; return m; });
+  const deadGlassM = K.mat("hungDead", { color: new C3(0.015, 0.02, 0.026), spec: new C3(0.55, 0.6, 0.7), pow: 80 });
+  const srcBody = kitCRT ? K.kit.crt.crt_body.clone("hungBody") : K.box(null, 1.2, 0.95, 1.0, 0, 0, 0);
+  srcBody.setEnabled(true); srcBody.rotationQuaternion = null; srcBody.material = K.dark; srcBody.isPickable = false; srcBody.position.set(0, -500, 0);
+  const srcGlass = [...bandM, deadGlassM].map((m, k) => {
+    const g = kitCRT ? K.kit.crt.crt_glass.clone("hungGlass" + k) : mesh.CreatePlane("hungGlass" + k, { width: 0.96, height: 0.72, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+    g.setEnabled(true); g.rotationQuaternion = null; g.material = m; g.isPickable = false; g.position.set(0, -500, 0); if (!kitCRT) g.bakeTransformIntoVertices(BABYLON.Matrix.Translation(0, 0, -0.51));
+    return g;
+  });
+  const srcCable = K.box(null, 0.045, 1, 0.045, 0, 0, 0); srcCable.material = K.dark; srcCable.isPickable = false; srcCable.position.set(0, -500, 0);
   for (let n = 0; n < 7; n++) for (let q = 0; q < 4; q++) {      // two ranks a side, seven deep, stepping down toward the door like lamps hung down a nave
     const side = q < 2 ? -1 : 1, outer = q % 2, z = -16 + n * 5.5, x = side * (outer ? 10.3 : 7.1), y = (outer ? -34.2 : -37) - n * 1.85, sc = outer ? 1.0 : 1.3;
-    const w = 1.2 * sc, h = 0.95 * sc, d = 1.0 * sc, aim = Math.atan2(-x, -6),                    // every one turned in to the axis and back up the way you come
-      dx = Math.sin(aim), dz = Math.cos(aim);
-    K.box("stacks", w, h, d, x, y, z, aim + Math.PI); K.box("stacks", 0.05, CEIL - (y + h / 2), 0.05, x, (CEIL + y + h / 2) / 2, z);     // the body, and the one cable it hangs by
-    K.box("stacks", 0.3 * sc, 0.12 * sc, 0.3 * sc, x, y + h / 2 + 0.06 * sc, z);
-    const cell = (HR() * 16) | 0, u = (cell % 4) / 4, v = (cell >> 2) / 4, uv = new BABYLON.Vector4(u + 0.004, v + 0.004, u + 0.246, v + 0.246);
-    const gl = mesh.CreatePlane("hg", { width: w * 0.8, height: h * 0.76, sideOrientation: BABYLON.Mesh.DOUBLESIDE, frontUVs: uv, backUVs: uv }, scene);
-    gl.position.set(x + dx * (d / 2 + 0.012), y, z + dz * (d / 2 + 0.012)); gl.rotation.y = aim + Math.PI;
-    bandGlass[n < 2 ? 0 : n < 5 ? 1 : 2].push(gl);                // they go out rank by rank behind you; the last two ranks stay with the door
+    const aim = Math.atan2(-x, -6), band = n < 2 ? 0 : n < 5 ? 1 : 2, alive = HR() < 0.36;
+    const pivot = new BABYLON.TransformNode("hungP", scene); pivot.position.set(x, CEIL, z);
+    const body = srcBody.createInstance("hb"); body.parent = pivot; body.position.set(0, y - CEIL, 0); body.scaling.setAll(sc);
+    body.rotation.set((HR() - 0.5) * 0.22, aim + Math.PI + (HR() - 0.5) * 0.3, (HR() - 0.5) * 0.18 + (n % 3 === 0 && outer ? 0.45 : 0));    // askew; now and then one hangs by a corner
+    const glass = srcGlass[alive ? band : 3].createInstance("hg"); glass.parent = body;
+    const top = y + 0.5 * sc, cable = srcCable.createInstance("hc"); cable.parent = pivot; cable.scaling.y = CEIL - top; cable.position.set(0, (top - CEIL) / 2, 0);
+    hung.push({ pivot, ph: HR() * 6.3, amp: 0.008 + HR() * 0.012 + (HR() < 0.08 ? 0.04 : 0), twist: 0.03 + HR() * 0.05 });
   }
-  const bandM = bandGlass.map((list, k) => {
-    const m = K.glow("hung" + k, C3.Black()); m.emissiveTexture = atlasT[k]; m.fogEnabled = false; m.backFaceCulling = false;
-    if (list.length) { const merged = BABYLON.Mesh.MergeMeshes(list, true, true); merged.material = m; merged.isPickable = false; merged.freezeWorldMatrix(); }
-    return m;
-  });
-  const cellSeed = [...Array(48)].map(() => HR());
-  function drawAtlas(k, live, t) {            // 16 small pictures: snow at different strengths, some showing the mark, a few dead; `live` 0..1 dims the lot
-    const g = atlasC[k].getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, 64, 48);
-    if (live > 0.03) for (let c = 0; c < 16; c++) {
-      const s = cellSeed[k * 16 + c], x0 = (c % 4) * 16, y0 = (c >> 2) * 12;
-      if (s < 0.16 || Math.random() > live + 0.15) continue;                                       // dead, or dropping out as the band dies
-      const br = (0.35 + s * 0.65) * live * (Math.random() < 0.06 ? 0.4 : 1);
-      g.fillStyle = `rgb(${(26 * br) | 0},${(32 * br) | 0},${(47 * br) | 0})`; g.fillRect(x0, y0, 16, 12);
-      for (let i = 0; i < 12; i++) { g.fillStyle = `rgb(${(140 * br) | 0},${(156 * br) | 0},${(190 * br) | 0})`; g.fillRect(x0 + ((Math.random() * 16) | 0), y0 + ((Math.random() * 12) | 0), 1, 1); }
-      if (((s * 97 + t * 0.2) | 0) % 4 === 0) { g.fillStyle = `rgb(${(222 * br) | 0},${(232 * br) | 0},${(255 * br) | 0})`; g.fillRect(x0 + 7, y0 + 2, 2, 8); g.fillRect(x0 + 4, y0 + 6, 8, 2); }   // the mark
+  const hungMeshes = [srcBody, ...srcGlass, srcCable];
+  function drawBand(k, live, t) {             // one small picture per band: faint snow, a roll, now and then the mark; `live` 0..1 dims it
+    const g = bandC[k].getContext("2d"), W = 48, H = 36;
+    g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+    if (live > 0.03) {
+      const br = live * (0.55 + Math.sin(t * 0.7 + k) * 0.15) * (Math.random() < 0.05 ? 0.3 : 1);
+      g.fillStyle = `rgb(${(14 * br) | 0},${(18 * br) | 0},${(28 * br) | 0})`; g.fillRect(0, 0, W, H);
+      for (let i = 0; i < 70; i++) { const v = (90 + Math.random() * 110) * br; g.fillStyle = `rgb(${v * 0.8 | 0},${v * 0.88 | 0},${v | 0})`; g.fillRect((Math.random() * W) | 0, (Math.random() * H) | 0, 1, 1); }
+      if (((t * 0.25 + k * 1.7) | 0) % 5 === 0) { g.fillStyle = `rgba(220,230,255,${0.7 * br})`; g.fillRect(23, 6, 2, 22); g.fillRect(18, 20, 12, 2); }      // the mark
+      const ry = (t * 9 + k * 13) % (H + 10) - 5; g.fillStyle = `rgba(170,185,220,${0.12 * br})`; g.fillRect(0, ry, W, 3);
     }
-    atlasT[k].update();
+    bandT[k].update();
   }
-  [0, 1, 2].forEach((k) => drawAtlas(k, 1, 0)); drawBig(0);
+  [0, 1, 2].forEach((k) => drawBand(k, 1, 0)); drawBig(0);
   [wallM, massM].forEach((m) => (m.maxSimultaneousLights = 5));                                   // the screen's green is the fifth light on the concrete here
 
   // ---------------- v16: found things, marks, the lens, and the ones that fall ----------------
@@ -255,8 +363,17 @@ BETH_ROOM(1, function (K) {
   // cable parts: a spark, and it comes down on landing B in front of you and breaks. It lies there; you go round it.
   const fallGlassM = glowM("fallGlass", TUBE);
   const fallers = [-1, 1].map((s) => {
-    const x = s * 3.95, z = ZB + 2.2, y = YB + 3.7, body = K.box(null, 1.35, 1.08, 1.15, 0, 0, 0); body.material = K.dark; body.isPickable = false; body.position.set(x, y, z); body.rotation.set(-0.25, Math.PI, 0);
-    const gl = plane(1.06, 0.8, 0, 0, 0.59, fallGlassM, 0, Math.PI); gl.parent = body;
+    const x = s * 3.95, z = ZB + 2.2, y = YB + 3.7;
+    let body, gl;
+    if (kitCRT) {                           // the TV from the kit, glass toward you, tilted up the stair
+      body = K.kit.crt.crt_body.clone("fallBody"); gl = K.kit.crt.crt_glass.clone("fallGlass");
+      [body, gl].forEach((m) => { m.setEnabled(true); m.rotationQuaternion = null; m.isPickable = false; });
+      body.position.set(x, y, z); body.rotation.set(0.25, 0, 0); body.scaling.setAll(1.1); gl.parent = body; gl.position.set(0, 0, 0); gl.material = fallGlassM;
+    } else {
+      body = K.box(null, 1.35, 1.08, 1.15, 0, 0, 0); body.position.set(x, y, z); body.rotation.set(-0.25, Math.PI, 0);
+      gl = plane(1.06, 0.8, 0, 0, 0.59, fallGlassM, 0, Math.PI); gl.parent = body;
+    }
+    body.material = K.dark; body.isPickable = false;
     const cable = K.box(null, 0.06, CEIL - (y + 0.55), 0.06, x, (CEIL + y + 0.55) / 2, z); cable.material = K.dark; cable.isPickable = false;
     const h = halo(new C3(0.1, 0.12, 0.19), 3, 2.4, x, y + 0.2, z - 0.8, true);
     return { s, x, y, z, body, gl, cable, h, state: 0 };
@@ -270,7 +387,7 @@ BETH_ROOM(1, function (K) {
       if (e.x * f.s > 1 && e.z > ZB - 6.2 && e.z < ZB && e.y < YA + 1 && e.y > YB + 1) {
         f.state = 1; K.spark(f.x, f.y + 0.7, f.z, 2.6, true); K.sfx("snap"); setTimeout(() => K.spark(f.x, f.y + 1.6, f.z, 1.3, true), 140);
         f.h.visibility = 0; K.fx.kick = Math.max(K.fx.kick, 0.1);
-        K.fallIn(f.body, { floor: YB + 0.5, spin: [0.9, 0.2, 0.7 * f.s], land: () => { f.state = 2; f.gl.setEnabled(false); f.body.rotation.set(0.3, Math.PI + 0.4 * f.s, 0.42 * f.s); K.sfx("crash"); K.fx.shake = 0.5; K.spark(f.x, YB + 0.8, f.z, 3.2, true); K.dustFall(f.x, YB + 0.5, f.z, 24, 1, 0.4); } });
+        K.fallIn(f.body, { floor: YB + 0.5, spin: [0.9, 0.2, 0.7 * f.s], land: () => { f.state = 2; f.gl.setEnabled(false); f.body.rotation.set(0.3, (kitCRT ? 0 : Math.PI) + 0.4 * f.s, 0.42 * f.s); K.sfx("crash"); K.fx.shake = 0.5; K.spark(f.x, YB + 0.8, f.z, 3.2, true); K.dustFall(f.x, YB + 0.5, f.z, 24, 1, 0.4); } });
       }
     });
   }
@@ -279,10 +396,17 @@ BETH_ROOM(1, function (K) {
   const lit = (m, k) => m.emissiveColor.set(m._c.r * k, m._c.g * k, m._c.b * k);
   return {
     spawn: { x: 3.2, y: YA, z: ZA - 2.2, a: 0, pitch: 0.3 },
-    kinds: {},
+    kinds: {
+      maker: () => {
+        if (!bigOn) return null;
+        if (makerT > 0.3) { makerT = 0; return { sfx: "click", credit: true }; }
+        makerT = 7; K.fx.kick = Math.max(K.fx.kick, 0.1);
+        return { sfx: "static", line: S.maker.line || S.maker.name };
+      },
+    },
     panels: {},
     lights(merged) {
-      const inc = [merged.descent, merged.mass, merged.stacks, ...leaves, ...ribs, ...fallers.map((f) => f.body), ...fallers.map((f) => f.cable)].filter(Boolean);
+      const inc = [merged.descent, merged.mass, merged.stacks, ...leaves, ...ribs, ...hungMeshes, ...fallers.map((f) => f.body), ...fallers.map((f) => f.cable)].filter(Boolean);
       K.hemi("dHemi", new C3(0.1, 0.13, 0.22), new C3(0.03, 0.04, 0.06), 0.8, inc);
       slotL = new BABYLON.PointLight("dSlot", new V3(0, CEIL - 2.5, Z0 + 4), scene);
       slotL.diffuse = COLD; slotL.specular = COLD; slotL.range = 46; slotL.includedOnlyMeshes = inc;
@@ -306,6 +430,10 @@ BETH_ROOM(1, function (K) {
       fallStep(dt, t, e);
       { const on = Math.abs(e.y - 1.65 - YA) < 0.6 && e.z < ZA - 0.4 ? 1 : 0; if (on && !camYou) { K.sfx("static"); K.fx.kick = Math.max(K.fx.kick, 0.08); } camYou = on; youX = e.x; youZ = e.z; }
       const y = ctx.eye.y - 1.65, k = Math.min(1, dt * 1.2);
+      // the cross comes up out of the snow just as you come out of the ceiling, and holds while you come down toward it
+      // (its 16 s cycle used to run on its own, so you could walk the whole stair and never see it). Once each way down.
+      if (!markSet && e.z < ST.z(108) && e.z > ST.z(118) && y > YA) { const c = (t - markOff) % 16; if (c < 5 || c > 12) markOff = t - 4.7; markSet = true; }
+      if (e.z > ST.z(104)) markSet = false;
       const wantA = y > YA - 4 ? 1 : 0, wantB = y > YB - 1.5 ? 1 : 0;
       if ((wantA < 0.5 && a > 0.98) || (wantB < 0.5 && b > 0.98)) K.sfx("clank");                        // a breaker goes, somewhere above you
       a += (wantA - a) * k; b += (wantB - b) * k;
@@ -316,8 +444,11 @@ BETH_ROOM(1, function (K) {
       if (bk0 > 0.999 && bigK <= 0.999) { K.sfx("static"); K.fx.kick = Math.max(K.fx.kick, 0.12); }
       const flick = bigK > 0.999 ? 0.88 + Math.sin(t * 9) * 0.05 + (Math.random() < 0.04 ? -0.3 : 0) : bigK * 0.5;
       bigL.intensity = 1.5 * flick; bigH.visibility = flick; bigFloor.visibility = flick; bigLamp.emissiveColor.set(0.8 * bigK, 0.88 * bigK, bigK);
+      if (makerT > 0) makerT = Math.max(0, makerT - dt);
       bigAcc += dt; if ((bigK > 0 && bigAcc > (bigK < 0.999 ? 0.03 : 0.1)) || (bigK === 0 && bigDrawn !== 0)) { bigAcc = 0; bigDrawn = bigK; drawBig(t); }
-      hungAcc += dt; if (hungAcc > 0.16) { hungAcc = 0; drawAtlas(0, a, t); drawAtlas(1, b, t); drawAtlas(2, 1, t); }
+      hungAcc += dt; if (hungAcc > 0.16) { hungAcc = 0; drawBand(0, a, t); drawBand(1, b, t); drawBand(2, 1, t); }
+      hung.forEach((h) => { h.pivot.rotation.set(h.amp * Math.sin(t * 0.41 + h.ph), h.twist * Math.sin(t * 0.13 + h.ph * 2), h.amp * Math.sin(t * 0.33 + h.ph * 1.3)); });   // they turn and sway on their cables
+      mistStep(dt, t); rackStep(dt, t); screenShaft.dim = flick * 0.9 + 0.1 * bigK;
       const breathe = 0.9 + Math.sin(t * 0.9) * 0.1; doorL.intensity = 1.1 * breathe; doorH.visibility = breathe; lit(lineM, 0.6 + breathe * 0.4);
       // on the floor: each row of the stacks loses its lamps as you pass it. Behind you there is nothing left on.
       if (e.y < SF + 2.2) ROWS.forEach((z, r) => K.once("row" + r, e.z > z + 1.4, () => { leds.forEach((q) => { if (q.r === r) q.off = true; }); K.sfx("relay"); K.fx.kick = Math.max(K.fx.kick, 0.06); }));

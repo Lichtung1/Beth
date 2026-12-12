@@ -47,6 +47,10 @@ Each object is one material in the game (the name decides which concrete or dark
   Keep the glass a separate object with its UVs 0..1 (the picture is painted on it), the front facing -Y, about
   1.2 m across. Export both the same way to `models/crt.glb`.
   (The monitors hanging in THE DESCENT are part of `stacks` in world.blend, not this model.)
+- **The one in the back pew** (collection Sitter): `sitter`, a person sitting, about 1.4 m tall seated. The seat
+  (where they sit on the bench) at the origin, feet 0.55 m below it, facing Front (-Y), real size. The one there now
+  is a stand-in made of boxes: replace its mesh with yours (keep the name). Export it alone, at the origin, the same
+  way, to `models/sitter.glb`, then `embed_assets.py`. It is lit like the room, in one dark cloth colour.
 
 ## Going back, starting over
 - Delete `models/w_<place>.glb` and run `embed_assets.py`: that place is built by the code again.
