@@ -1,4 +1,8 @@
 # BETH
+ 
+**v47 · The Mill**
+
+Start with START-HERE.md. The new architecture and moving machinery live in blender/foundry.blend and js/foundry.js. The v42 gameplay guide follows.
 
 A walk through four places in a PlayStation-1 look (low-res render, hard pixels, dithered 15-bit colour):
 a chapel in the snow, a long way down, a shrine of dead screens, and a hall with her at the far end.
@@ -21,7 +25,7 @@ Hackers + brutalist architecture + sacrilege. Dark blue, silver and grey; green 
 Very little puzzle, mostly atmosphere. The feel to aim at is Half-Life 2: the place reacts to you being in it.
 
 ## Editing in Blender
-The whole fixed world is in `blender/world.blend`. See **`BLENDER.md`**.
+Open `blender/foundry.blend` for the court and equipment. The earlier room sources remain in `blender/world.blend`. See **`BLENDER.md`**.
 
 ## Run it
 Double-click `index.html`. Everything is bundled and works offline. To put it online, upload the folder as it is.
@@ -64,20 +68,9 @@ Double-click `index.html`. Everything is bundled and works offline. To put it on
 - Concrete: finer texture, and every slab its own grey. (The stain stickers and stencils of v16 are switched off:
   no room asks for them. The code is still in `world.js` as `K.grimy` / `K.decal` if wanted again.)
 
-## Outside and the way in (v19)
-- THE CITY (church.js), after the reference photographs: clusters of plain shafts with black slits and a leaning
-  foot; cores with long boxes cantilevered off them, a black strip of window on each, ramps between; gates; masses
-  that widen as they rise; and two viaducts on flared piers crossing overhead, one right over the church steps.
-  Every 50 seconds or so a few lights go slowly along the upper one.
-- The power lines are separate strands in a true sag with spreaders and insulators; each span swings in the wind.
-- The church front: the door sits in stepped reveals, battered buttresses lean on the wall, black slits run up the
-  face, a closed box hangs off the tower. Inside the door, under the organ loft, a narthex: fins, a slot of light in
-  the soffit either side, a block basin in each side bay.
-- The view outside is scripted by where you stand: level for the first steps, up to the cross, level again before
-  the stair and through the door.
-- Descent: stand under the big screen on landing A and it cuts to CAM 02: the landing from behind, with you in it.
-- Hall: a loose trunk tied back near her breaks free when she wakes and swings through the water until it hangs.
-- Hall (v23): when the red opens a second trunk comes down at you over the left row of screens and knocks the last one into the water.
+## North Court
+
+The approach runs north up the broad stair. A single cut brings light into the sloping wall. The west spiral, south bridge and east terraces are scenery around the playable court. Only the west service line remains above ground. The lift has been removed. The doors open automatically.
 
 ## Props (the models)
 Only two are used: the candle and the RAM stick. `tools/build_props.py <folder of .glb>` then

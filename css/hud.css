@@ -269,3 +269,11 @@ body.stick-r #menuhint { right: auto; left: 190px; }
 }
 #boot .go button:not(.quiet) { border: 1px solid rgba(233,236,240,0.6); }
 #menuhint { display: none !important; }
+
+/* v42: the start menu's ENTER is a bar of its own under the menu, not laid over the end of it */
+#sheet.intro { bottom: calc(var(--b) + 112px); padding-bottom: 20px; }
+#start { background: rgb(11,12,14); border-top: 1px solid rgba(233,236,240,0.14); height: calc(var(--b) + 112px); justify-content: center; padding: 10px 16px var(--b); }
+@media (min-width: 820px) {
+  #sheet.intro { bottom: 0; padding-bottom: calc(var(--b) + 20px); right: 290px; padding-right: 26px; }
+  #start { height: auto; border-top: 0; border-left: 1px solid rgba(233,236,240,0.14); background: rgb(11,12,14); }
+}

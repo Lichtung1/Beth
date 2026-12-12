@@ -1,6 +1,6 @@
 /* 03 RELIQUARY: the shrine under the church. A nave between two rows of piers under a coffered ceiling, one well
    of daylight over the crossing, and at the far end a stepped altar of dead screens round one big CRT. Every cable
-   in the room runs to it: a trunk hanging out of the light well, feeds from boxes on the piers, swags overhead.
+   in the room runs to it: a trunk hanging out of the light well, feeds from boxes on the piers, a floor feed from the switchboard.
    Candles along the left aisle, the mains on the right wall, a stepped portal to the hall behind the shrine.
    CHECKPOINT, worked from the MAINS panel: five switches each add load; bring the needle exactly to the red mark,
    then pull the main lever. Too much trips it, too little and the screen dies. When it holds, every screen wakes
@@ -9,7 +9,7 @@ BETH_ROOM(2, function (K) {
   const { scene, S, R, V3, C3 } = K, mesh = BABYLON.MeshBuilder;
   const relC = K.mat("relC", { tex: K.panels(59, { bands: 4, streaks: 12 }), color: new C3(0.72, 0.8, 1), spec: new C3(0.1, 0.11, 0.14), pow: 26 });
   const relMass = K.mat("relMass", { tex: K.panels(61, { bands: 2, streaks: 5 }), color: new C3(0.4, 0.45, 0.58), spec: new C3(0.3, 0.33, 0.4), pow: 46 });   // piers, beams, the shrine: darker, smoother
-  K.part("rel", relC); K.part("relMass", relMass); K.part("cablesR3", K.dark);
+  K.part("rel", relC); K.part("relMass", relMass); 
   K.propLight(2, { amb: [0.2, 0.24, 0.35], sun: { d: [0, -1, 0.15], c: [0.2, 0.23, 0.3] }, pts: [{ x: -8, y: -53, z: 33, c: [0.5, 0.33, 0.16], r: 6 }, { x: 0, y: -53.6, z: 35.6, c: [0.5, 0.36, 0.2], r: 5 }, { x: 0, y: -53.4, z: 37, c: [0.06, 0.3, 0.16], r: 7 }] });
   const F = -55.6, CEIL = -41;
   const slab = (...a) => K.slab("rel", ...a), mass = (...a) => K.slab("relMass", ...a);
@@ -53,6 +53,7 @@ BETH_ROOM(2, function (K) {
   const crtM = K.glow("crtM", C3.Black()); crtM.emissiveTexture = crtT; crtM.backFaceCulling = false;
   const miniC = TEX.canvas(32, 24), miniT = new BABYLON.DynamicTexture("miniT", miniC, scene, false, BABYLON.Texture.NEAREST_SAMPLINGMODE);
   const miniM = K.glow("miniM", C3.Black()); miniM.emissiveTexture = miniT; miniM.backFaceCulling = false;
+  const receiver = K.mat("receiver enamel", {color:new C3(.31,.34,.4),spec:new C3(.21,.24,.27)});
   const hasKit = K.kit && K.kit.crt && K.kit.crt.crt_body && K.kit.crt.crt_glass, bodies = [];
   if (hasKit) [crtT, miniT].forEach((t) => { t.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; t.vScale = -1; });
   function mkCRT(pos, sc, ry, glassM, tap) {
@@ -64,7 +65,7 @@ BETH_ROOM(2, function (K) {
       body = K.box(null, 1.23 * sc, 0.94 * sc, 1.0 * sc, pos.x, pos.y, pos.z, ry);
       glass = mesh.CreatePlane("crtGlass", { width: 1.0 * sc, height: 0.73 * sc }, scene); glass.parent = body; glass.position.set(0, 0, -0.51 * sc);
     }
-    body.material = K.dark; glass.material = glassM; bodies.push(body);
+    body.material = receiver; glass.material = glassM; bodies.push(body);
     if (tap) { const live = { live: () => power }; K.tap(body, "crt", live); K.tap(glass, "crt", live); }      // v40: not touchable (no ring, no TAP) until it has power else body.isPickable = glass.isPickable = false;
     return body;
   }
@@ -74,32 +75,13 @@ BETH_ROOM(2, function (K) {
     mkCRT(new V3(sx * 1.66, F + 0.7 + 0.94 * 0.8 + 0.47 * 0.55, 37.62), 0.55, sx * -0.12, miniM);
     mkCRT(new V3(sx * 2.66, F + 0.35 + 0.47 * 0.5, 37.15), 0.5, sx * 0.4, miniM);
   });
+  for(const s of [-1,1]){
+    mkCRT(new V3(s*1.71,F+2.69+.47*.65,37.59),.65,s*.16,miniM);
+    mkCRT(new V3(s*2.59,F+.82+.47*.43,37.22),.43,-s*.13,miniM);
+  }
   const crtH = K.halo(new C3(0.07, 0.3, 0.16), 1, true); crtH.scaling.set(7, 5, 1); crtH.position.set(0, crtPos.y, 37.2); crtH.visibility = 0;
 
-  // ---------------- cables: every one of them ends at the shrine ----------------
-  const tube = (pts, r) => K.put("cablesR3", mesh.CreateTube("c", { path: BABYLON.Curve3.CreateCatmullRomSpline(pts, 6, false).getPoints(), radius: r, tessellation: 6 }, scene));
-  function bundle(pts, n, spread, r0) {        // n cables along the same run, loose in the middle, tight at the ends
-    for (let k = 0; k < n; k++) {
-      const r = r0 * (0.7 + R() * 0.7);
-      tube(pts.map((p, i) => { const e = i === 0 || i === pts.length - 1 ? spread * 0.3 : spread; return new V3(p.x + (R() - 0.5) * e, Math.max(F + r, p.y + (R() - 0.5) * e * 0.5), p.z + (R() - 0.5) * e); }), r);
-    }
-  }
-  const tie = (x, y, z, s) => K.box("cablesR3", s, s * 0.32, s, x, y, z, R());
-  const few = K.mobile ? 0.6 : 1, N = (n) => Math.max(1, Math.round(n * few));
-  // the trunk: out of the light well, down through the shaft of light, onto the back of the big screen
-  bundle([new V3(0, -33, 33), new V3(0, -45.5, 33.3), new V3(0, -50.6, 35.6), new V3(0, -52.5, 37.9), new V3(0, crtPos.y + 0.5, 38.6)], N(9), 0.55, 0.055);
-  tie(0, -41.6, 33.1, 0.9); tie(0, -45.5, 33.3, 0.75); tie(0, -50.4, 35.5, 0.6);
-  // a box on each inner pier: down its face, across the floor, up the steps to the small screens
-  [-1, 1].forEach((sx) => [27.6, 38.4].forEach((pz) => {
-    K.box("cablesR3", 0.22, 0.8, 0.55, sx * 5.5, -52.3, pz); K.box("cablesR3", 0.1, 5.4, 0.1, sx * 5.56, -49.2, pz);
-    const run = pz < 33 ? [new V3(sx * 4.6, F + 0.06, 30.2), new V3(sx * 3.9, F + 0.06, 34.2), new V3(sx * 3.2, F + 0.08, 36.6)] : [new V3(sx * 4.7, F + 0.06, 39.6), new V3(sx * 3.3, F + 0.08, 39.3)];
-    bundle([new V3(sx * 5.38, -52.6, pz), new V3(sx * 5.33, F + 0.5, pz), new V3(sx * 5.0, F + 0.07, pz + (pz < 33 ? 0.9 : 0.5)), ...run, new V3(sx * 2.5, F + 0.78, 38.5), new V3(sx * 1.7, F + 1.05, 38.15)], N(4), 0.3, 0.04);
-  }));
-  // overhead: swags from lintel to lintel across the nave, and along the wide bay
-  [27.6, 38.4].forEach((z) => bundle([new V3(-5.5, -45.5, z), new V3(-2.8, -47.3, z), new V3(0, -47.9, z), new V3(2.8, -47.3, z), new V3(5.5, -45.5, z)], N(3), 0.35, 0.04));
-  [-1, 1].forEach((sx) => bundle([new V3(sx * 5.45, -45.6, 27.9), new V3(sx * 5.2, -47.2, 33), new V3(sx * 5.45, -45.6, 38.1)], 2, 0.3, 0.035));
-  // the feed from the mains: one fat cable across the floor
-  bundle([new V3(8.8, F + 0.64, 32.5), new V3(8.55, F + 0.2, 32.9), new V3(8.0, F + 0.09, 33.9), new V3(7.2, F + 0.09, 36.2), new V3(4.8, F + 0.09, 36.0), new V3(3.2, F + 0.1, 37.6), new V3(2.45, F + 0.8, 38.7), new V3(0.7, crtPos.y - 0.25, 38.75)], 1, 0.1, 0.09);
+
 
   // ---------------- candles on a ledge along the left aisle ----------------
   slab(-9, -7.9, -54.2, -53.9, 24, 42);
@@ -184,13 +166,10 @@ BETH_ROOM(2, function (K) {
   // the conduit and the feed are real geometry. MZ = where it hangs; face 0.92 m wide, centred just below eye height.
   const MZ = 32.4, MW = 0.92, MH = MW * 272 / 176, MY = F + 1.48;
   const mParts = [], mBox = (w, h, d, x, y, z, m) => { const q = K.box(null, w, h, d, x, y, z); q.material = m || K.dark; mParts.push(q); return K.tap(q, "mains"); };
-  K.slab("cablesR3", 8.9, 8.99, F, MY + MH / 2 + 0.5, MZ - 1.15, MZ + 1.15);                  // back plate on the wall
   mBox(0.3, MH + 0.12, MW + 0.12, 8.8, MY, MZ);                                                // the cabinet
   mBox(0.46, 0.06, MW + 0.24, 8.74, MY + MH / 2 + 0.09, MZ);                                   // a hood over it
   [-1, 1].forEach((sg) => mBox(0.36, MH * 0.5, 0.04, 8.79, MY + MH * 0.27, MZ + sg * (MW / 2 + 0.08)));   // its cheeks
   mBox(0.24, 0.1, 0.5, 8.83, MY - MH / 2 - 0.11, MZ);                                          // gland plate under it, where the feed leaves
-  K.slab("cablesR3", 8.82, 8.98, MY + MH / 2 + 0.12, CEIL, MZ - 0.1, MZ + 0.1);                // conduit to the ceiling
-  K.slab("cablesR3", 8.78, 8.99, -47.2, -46.9, MZ - 0.17, MZ + 0.17);                          // a collar on it
   const faceC = TEX.canvas(176, 272), faceT = K.dyn(faceC), faceM = K.glow("mainsFace", C3.Black()); faceM.emissiveTexture = faceT;
   const mFace = mesh.CreatePlane("mainsFace", { width: MW, height: MH }, scene); mFace.position.set(8.646, MY, MZ); mFace.rotation.y = Math.PI / 2; mFace.material = faceM; K.tap(mFace, "mains");
   // THE BREAKER: one handle, the same in the room and in the close-up. It hinges on the face, in the MAIN well at
@@ -258,7 +237,7 @@ BETH_ROOM(2, function (K) {
       for (let k = 0; k < 150; k++) { g.fillStyle = `rgba(90,255,160,${0.15 + Math.random() * 0.5})`; g.fillRect((Math.random() * 32) | 0, (Math.random() * 24) | 0, 1 + ((Math.random() * 3) | 0), 1); }
       g.fillStyle = "rgba(140,255,190,0.35)"; g.fillRect(0, ((t * 9) % 30) - 3, 32, 3);
     } else {                         // unpowered they still carry the nave camera, the one the big screen in the descent shows: she watches the church
-      const cx = 16 + (Math.random() < 0.06 ? 1 : 0), br = 0.5 + Math.sin(t * 7) * 0.04 + (Math.random() < 0.05 ? -0.2 : 0);
+      const cx = 16 + (Math.random() < 0.06 ? 1 : 0), br = 0.75 + Math.sin(t * 7) * 0.04 + (Math.random() < 0.05 ? -0.2 : 0);
       g.fillStyle = "rgba(150,172,215,0.08)"; g.beginPath(); g.moveTo(cx - 1, 15); g.lineTo(cx + 1, 15); g.lineTo(cx + 6, 24); g.lineTo(cx - 6, 24); g.fill();
       g.fillStyle = "#141926"; for (let r = 0; r < 3; r++) { g.fillRect(cx - 4 - r * 2 - 5 - r, 17 + r * 2, 5 + r, 1); g.fillRect(cx + 4 + r * 2, 17 + r * 2, 5 + r, 1); }
       g.fillStyle = `rgba(215,226,250,${br})`; g.fillRect(cx - 1, 2, 2, 13); g.fillRect(cx - 4, 10, 8, 1);
@@ -271,8 +250,8 @@ BETH_ROOM(2, function (K) {
     const g = crtC.getContext("2d"), w = 128, h = 96;
     drawMini(t);
     if (!power && crtFlash <= 0) {
-      g.fillStyle = "#0a0e14"; g.fillRect(0, 0, w, h);
-      g.fillStyle = "rgba(150,170,195,0.09)"; g.beginPath(); g.ellipse(86, 24, 30, 12, -0.4, 0, 7); g.fill();
+      g.fillStyle = "#101a26"; g.fillRect(0, 0, w, h);
+      g.fillStyle = "rgba(150,170,195,0.18)"; g.beginPath(); g.ellipse(86, 24, 30, 12, -0.4, 0, 7); g.fill();
       crtT.update(); return;
     }
     const n = litCount(), kind = crtFlash > 0 ? "static" : chanByCount[n];
@@ -295,6 +274,7 @@ BETH_ROOM(2, function (K) {
 
   let wellL, h3, crtL;
   function powerOn(instant) {
+    if (K.wakeDial) K.wakeDial(instant);
     power = true; faceDirty = true; crtH.visibility = 1; if (crtL) crtL.intensity = 1.5;
     vT = instant ? 9 : 0; if (instant) setLev(LEV.down);           // coming back: the breaker is as it was left, down
     if (instant) {                    // coming back: as it was left, SITE.channel candles burning
@@ -398,7 +378,7 @@ BETH_ROOM(2, function (K) {
     },
     panels: { mains, crt },
     lights(merged) {
-      const meshes = [merged.rel, merged.relMass, merged.cablesR3, ...candles.map((c) => c.c), ...mParts, shutter, ...treads, ...bodies].filter(Boolean);
+      const meshes = [merged.rel, merged.relMass, ...candles.map((c) => c.c), ...mParts, shutter, ...treads, ...bodies].filter(Boolean);
       h3 = K.hemi("h3", new C3(0.24, 0.3, 0.46), new C3(0.08, 0.1, 0.15), 1.15, meshes);
       wellL = new BABYLON.SpotLight("well", new V3(0, -39, 33), new V3(0, -1, 0.1), 1.25, 2, scene);
       wellL.intensity = 3.2; wellL.range = 30; wellL.diffuse = new C3(0.8, 0.88, 1); wellL.specular = new C3(0.8, 0.88, 1); wellL.includedOnlyMeshes = meshes;

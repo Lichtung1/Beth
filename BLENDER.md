@@ -1,7 +1,23 @@
+# v47 The Mill
+
+Open `blender/foundry.blend` to edit the new geometry. The original world and kit are separate. Use a collection at a time and Frame Selected to inspect the objects. The meshes use flat polygon faces and a point colour attribute named Baked. The game applies concrete grain and PSX shading.
+
+1. Edit a named object in Edit Mode. Keep its name, game_id, origin and custom properties intact. The objects are grouped by material and moving part. The separate faces preserve sharp changes in shade. Select by region in X-ray mode when moving a group of faces.
+2. In Object Properties under Custom Properties, enable export_edit for every object to override. Save the file and run blender/export_casts.py from the Scripting workspace with the file in Object Mode. It rewrites js/casts.js with all enabled edits. Unticked objects use the procedural geometry in js/foundry.js.
+3. Run python3 tools/embed_assets.py and refresh the game. Check movement and animation. For a default build leave all export_edit flags off.
+
+For the machine skins, paint textures/equipment.png at 512 × 256 pixels and run python3 tools/embed_assets.py. Keep the bottom right 8 × 8 square white. It supplies the unprinted areas on the same meshes. The upper right contains three shell panels and the tray bank. The numbered plates and shutters occupy the lower half. The source file is linked in Blender and embedded for offline play.
+
+The upper left of the sheet contains the meter casing and patch panels. The lower left holds the horizontal cable skins. The lower right holds the wheel vents and rim. The code that draws this sheet is hardware() in js/foundry.js. The two Rotor objects turn about their local X axes. The stairwell shell with cutouts is in js/rooms/stairwell.js.
+
+The original world.blend is retained for the earlier work. Its church, far, farWin, wires, plaza, pew, descent, stacks and cablesR3 objects are superseded. Use foundry.blend for the new architecture, and js/rooms/church.js for the snow, stair, aperture light and matching collision shapes. Use js/rooms/stairwell.js for the live TV, rack lights and original service routes, js/rooms/reliquary.js for the monitor positions and mains wiring, and js/foundry.js for the bowed glass surface and moving assemblies. Keep new edits out of gameplay paths or update the corresponding room collision shapes.
+
+To regenerate the foundry source from code, back up handmade edits first. From the root run node tools/casts.js > casts.json then blender -b -P blender/build_casts.py. This overwrites blender/foundry.blend. Delete the temporary casts.json after generation.
+
 # Editing the world in Blender
 
-`blender/world.blend` holds every fixed shape in the game: four collections (`chapel`, `descent`, `reliquary`,
-`hall`), one object per part. Edit them, export, and the game shows your version.
+`blender/world.blend` holds the original room meshes in four collections (`chapel`, `descent`, `reliquary`,
+`hall`), one object per part. The overrides listed above take priority.
 
 ## The loop
 1. Open `blender/world.blend`. Edit.

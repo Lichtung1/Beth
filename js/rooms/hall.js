@@ -128,6 +128,7 @@ BETH_ROOM(3, function (K) {
   flameM.backFaceCulling = false; flameM.disableDepthWrite = true; flameM.fogEnabled = false; flameM.alpha = 0;
   const flames = mesh.CreateCylinder("herFlames", { height: FH, diameter: FR * 2, tessellation: 32, cap: BABYLON.Mesh.NO_CAP, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
   flames.position.set(0, WL + FH / 2, BZ); flames.material = flameM; flames.isPickable = false; flames.setEnabled(false);
+  K.warm.push([flameM, flames]);      // v41: compiled behind the loading bar, not the moment she breaks
   const COLS = 32, colY = [...Array(COLS)].map(() => Math.random() * 64), colV = [...Array(COLS)].map(() => 18 + Math.random() * 40), colBits = [...Array(COLS)].map(() => [...Array(12)].map(() => (Math.random() < 0.5 ? "0" : "1")));
   let flameAcc = 0;
   function drawFlames(dt, k) {

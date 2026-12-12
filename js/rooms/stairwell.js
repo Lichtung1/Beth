@@ -31,7 +31,13 @@ BETH_ROOM(1, function (K) {
   const MX = 1.45, FX = 4.8;                                     // half width of the block; outer edge of flights and landings
 
   // ---------------- the shell ----------------
-  T(-13, -12, SF - 1, CEIL, Z0, Z1); T(12, 13, SF - 1, CEIL, Z0, Z1); T(-13, 13, SF - 1, CEIL, Z0, Z0 + 1);
+  // Open two machinery bays above the solid foundation.
+  for(const s of [-1,1]){
+    const a=s<0?-13:12;
+    T(a,a+1,SF-1,CEIL,Z0,-21.55);T(a,a+1,SF-1,CEIL,-3.95,Z1);
+    T(a,a+1,SF-1,-47.8,-21.55,-3.95);T(a,a+1,-30.2,CEIL,-21.55,-3.95);
+  }
+  T(-13, 13, SF - 1, CEIL, Z0, Z0 + 1);
   T(-13, -3, SF - 1, CEIL, 20, 21); T(3, 13, SF - 1, CEIL, 20, 21); T(-3, 3, -51, CEIL, 20, 21);
   T(-13, 13, SF - 1, SF, Z0, Z1);
   // ceiling: a slot along the back wall, and the strip the altar stair comes down through
@@ -98,40 +104,21 @@ BETH_ROOM(1, function (K) {
 
 
   // ---------------- the floor of the void: ribs, the stacks, cables ----------------
-  const few = K.mobile ? 0.6 : 1, R = K.R;
+  const R = K.R;
   // the door wall is ribbed to 14 m, with a ledge on top; the green rakes across it
   for (let x = 3.75; x < 11.6; x += 0.65) [-1, 1].forEach((s) => T(s < 0 ? -x - 0.3 : x, s < 0 ? -x : x + 0.3, SF, -41.5, 19.62, 20));
   T(-12, 12, -41.5, -41, 19.4, 20);
   [-1, 1].forEach((s) => T(s < 0 ? -3.7 : 3.2, s < 0 ? -3.2 : 3.7, SF, -50.4, 19.5, 20));          // the door's jambs stand proud
   T(-3.7, 3.7, -50.9, -50.4, 19.5, 20);
   // the stacks
-  const tube = (pts, r) => K.put("stacks", mesh.CreateTube("c", { path: BABYLON.Curve3.CreateCatmullRomSpline(pts, 5, false).getPoints(), radius: r, tessellation: 5 }, scene));
   const ledOn = K.glow("ledOn", new C3(1, 0.6, 0.24)), ledOff = K.glow("ledOff", new C3(0.16, 0.08, 0.03));   // the one warm thing here: a votive lamp on each ledOn.fogEnabled = false;
   const leds = [], ROWS = [6.2, 10, 13.8], COLS = [-7.6, -4.7, 4.7, 7.6];
   ROWS.forEach((z, r) => COLS.forEach((x, c) => {
     const h = 2.1 + ((r * 5 + c * 3) % 4) * 0.22;
     T(x - 0.7, x + 0.7, SF, SF + 0.14, z - 0.55, z + 0.55);                                           // a concrete foot
-    K.box("stacks", 1.1, h, 0.8, x, SF + 0.14 + h / 2, z);
-    for (let y = 0.35; y < h - 0.5; y += 0.3) K.box("stacks", 0.94, 0.05, 0.04, x, SF + 0.14 + y, z - 0.41);   // louvres on the side you come down facing
-    K.box("stacks", 1.18, 0.07, 0.88, x, SF + 0.14 + h, z);
-    const led = plane(0.1, 0.1, x + 0.38, SF + 0.14 + h - 0.22, z - 0.425, ledOff); leds.push({ led, r, ph: R() });
-    K.hole(floor, { x0: x - 0.85, x1: x + 0.85, z0: z - 0.7, z1: z + 0.7 });
-    // a cable down out of the dark onto each one
-    if ((r + c) % 2 === 0 || !K.mobile) { const ox = (R() - 0.5) * 5, oz = (R() - 0.5) * 5; tube([new V3(x + ox, CEIL, z + oz), new V3(x + ox * 0.5, CEIL - 9, z + oz * 0.6), new V3(x + ox * 0.12, SF + 9, z + oz * 0.2), new V3(x, SF + 0.2 + h, z + 0.1)], 0.03 + R() * 0.02); }
-    // and a feed off its foot into the trunk between the two columns
-    const tx = (x < 0 ? -1 : 1) * 6.15;
-    tube([new V3(x + (tx > x ? 0.5 : -0.5), SF + 0.5, z + 0.3), new V3(x + (tx > x ? 0.75 : -0.75), SF + 0.07, z + 0.6), new V3(tx, SF + 0.06, z + 1.5)], 0.035);
+    const led = plane(0.1, 0.1, x + 0.20, SF + 0.14 + h - 0.265, z - 0.65, ledOff); leds.push({ led, r, ph: R() });
+    K.hole(floor, { x0: x - 1.13, x1: x + 1.13, z0: z - 1.01, z1: z + 0.91 });
   }));
-  // the trunks: along the floor between the columns, up the ribs, through the wall beside the door
-  [-1, 1].forEach((s) => {
-    for (let k = 0; k < Math.round(5 * few); k++) {
-      const o = (k - 2) * 0.09, w = () => (R() - 0.5) * 0.12;
-      tube([new V3(s * 6.15 + o, SF + 0.06, 5), new V3(s * 6.15 + o + w(), SF + 0.06, 9), new V3(s * 6.15 + o + w(), SF + 0.06, 13.5), new V3(s * 6.0 + o, SF + 0.06, 17.6), new V3(s * 5.6 + o * 0.6, SF + 0.1, 19.1),
-        new V3(s * 5.45 + o * 0.5, SF + 1.4, 19.5), new V3(s * 5.4 + o * 0.4, SF + 3.2, 19.52), new V3(s * 5.4 + o * 0.3, SF + 4.3, 19.6)], 0.04 + R() * 0.02);
-    }
-    K.box("stacks", 1.0, 0.8, 0.34, s * 5.4, SF + 4.5, 19.5);                                          // where they go through
-    K.box("stacks", 0.7, 0.1, 0.4, s * 5.45, SF + 1.5, 19.48); K.box("stacks", 0.6, 0.1, 0.4, s * 5.4, SF + 3.0, 19.48);   // straps
-  });
   // two lines of green let into the floor, from the foot of the stair to the door
   const lineM = glowM("dLine", new C3(0.17, 0.2, 0.29));   // silver: green is kept for the door
   [-1, 1].forEach((s) => plane(0.07, 19.5 - ZF - 0.3, s * 2.3, SF + 0.015, (ZF + 0.3 + 19.5) / 2, lineM, Math.PI / 2));
@@ -165,7 +152,7 @@ BETH_ROOM(1, function (K) {
   const rackOff = K.glow("rackOff", new C3(0.01, 0.012, 0.016));
   const rackBits = [0, 1, 2].map(() => [...Array(36)].map(() => ({ on: Math.random() < 0.7, rate: Math.random() < 0.2 ? 4 + Math.random() * 8 : Math.random() < 0.5 ? 0.3 : 0, dead: Math.random() < 0.12, c: Math.random() < 0.85 ? [150, 170, 210] : [235, 240, 255] })));
   const strips = [];
-  ROWS.forEach((z, r) => COLS.forEach((x, c) => { const h = 2.1 + ((r * 5 + c * 3) % 4) * 0.22; strips.push({ p: plane(0.6, 0.15, x - 0.05, SF + 0.14 + h - 0.48, z - 0.43, rackOn[(r + c) % 3]), r, k: (r + c) % 3 }); }));
+  ROWS.forEach((z, r) => COLS.forEach((x, c) => { const h = 2.1 + ((r * 5 + c * 3) % 4) * 0.22; strips.push({ p: plane(0.6, 0.15, x, SF + 0.14 + h - 0.48, z - 0.652, rackOn[(r + c) % 3]), r, k: (r + c) % 3 }); }));
   let rackAcc = 0;
   function rackStep(dt, t) {
     rackAcc += dt; if (rackAcc < 0.09) return; rackAcc = 0;
@@ -182,28 +169,26 @@ BETH_ROOM(1, function (K) {
   S_(-BW / 2 - 0.5, BW / 2 + 0.5, BY + BH / 2, BY + BH / 2 + 0.5, BZf - 0.35, BZf); S_(-BW / 2 - 0.5, BW / 2 + 0.5, BY - BH / 2 - 0.5, BY - BH / 2, BZf - 0.35, BZf);   // bezel, top and bottom
   [-1, 1].forEach((s) => {
     S_(s < 0 ? -BW / 2 - 0.5 : BW / 2, s < 0 ? -BW / 2 : BW / 2 + 0.5, BY - BH / 2, BY + BH / 2, BZf - 0.35, BZf);   // bezel, sides
-    for (let y = BY - 2.8; y < BY + 3; y += 0.5) K.box("stacks", 0.12, 0.16, 1.6, s * (BW / 2 + 0.56), y, Z0 + 2.1);   // vents down its flanks
     [1.9, 4.2].forEach((x) => K.box("stacks", 0.22, CEIL - (BY + BH / 2 + 0.5), 0.22, s * x, (CEIL + BY + BH / 2 + 0.5) / 2, Z0 + 2.4));   // hung from the ceiling on four rods
     // its cables: out of the flank and down to the floor like hair, and a pair up into the ceiling
-    for (let k = 0; k < (K.mobile ? 3 : 5); k++) {
+    for (let k = 0; k < 2; k++) {
       const x0 = s * (BW / 2 + 0.45), y0 = BY + 2.6 - k * 1.3, fx = s * (7.4 + K.R() * 3.6), fz = Z0 + 2 + K.R() * 5;
       K.put("stacks", mesh.CreateTube("c", { path: BABYLON.Curve3.CreateCatmullRomSpline([new V3(x0, y0, Z0 + 2.2), new V3(x0 + s * 0.9, y0 - 1.6, Z0 + 2.3), new V3((x0 + fx) / 2 + s * 0.5, (y0 + SF) / 2 - 2, (Z0 + 2 + fz) / 2), new V3(fx, SF + 0.4, fz), new V3(fx + s * 0.4, SF + 0.06, fz + 1.2)], 5, false).getPoints(), radius: 0.07 + K.R() * 0.05, tessellation: 5 }, scene));
     }
   });
-  K.box("stacks", 0.5, 0.12, 0.1, BW / 2 - 0.6, BY - BH / 2 - 0.25, BZf + 0.02);                                   // a plate under the glass, and its lamp
   const bigLamp = K.glow("bigLamp", new C3(0.8, 0.88, 1)); bigLamp.fogEnabled = false;
-  { const p = mesh.CreatePlane("bl", { width: 0.16, height: 0.07 }, scene); p.position.set(BW / 2 - 0.6, BY - BH / 2 - 0.25, BZf + 0.08); p.material = bigLamp; p.isPickable = false; }
+  { const p = mesh.CreatePlane("bl", { width: 0.16, height: 0.07 }, scene); p.position.set(BW / 2 - 0.6, BY - 4.12, BZf + 0.255); p.rotation.y = Math.PI; p.material = bigLamp; p.isPickable = false; }
   // THE MAKER'S PLATE (an easter egg, SITE.maker). The plate under the glass is the one thing on the landing you can
   // touch that isn't the way on. Tap it: the screen stops what it is doing and shows who built the place (`makerT`
   // s), and the line is said. Tap it again while it shows: the menu opens at the credit, with the links.
   let makerT = 0;
-  if (S.maker) { const p = mesh.CreatePlane("makerPlate", { width: 1.5, height: 0.7 }, scene); p.position.set(BW / 2 - 0.6, BY - BH / 2 - 0.25, BZf + 0.12); p.visibility = 0; K.tap(p, "maker"); }
+  if (S.maker) { const p = mesh.CreatePlane("makerPlate", { width: 1.5, height: 0.7 }, scene); p.position.set(BW / 2 - 0.6, BY - 4.12, BZf + 0.32); p.rotation.y = Math.PI; p.visibility = 0; K.tap(p, "maker", {live:()=>bigOn && scene.activeCamera.position.y < -22 && scene.activeCamera.position.y > -46}); }
   const bigC = TEX.canvas(96, 72), bg = bigC.getContext("2d"), bigT = K.dyn(bigC), bigM = K.glow("bigCRT", C3.Black()); bigM.emissiveTexture = bigT; bigM.fogEnabled = false; bigM.backFaceCulling = false;
-  { const p = mesh.CreatePlane("bigGlass", { width: BW, height: BH }, scene); p.position.set(0, BY, BZf - 0.2); p.rotation.y = Math.PI; p.material = bigM; p.isPickable = false; }
-  const bigH = K.halo(new C3(0.085, 0.105, 0.16), 1); bigH.scaling.set(21, 16, 1); bigH.position.set(0, BY, BZf + 0.25);
+  window.bethGlass(scene, bigM, BY, BZf);
+  const bigH = K.halo(new C3(0.085, 0.105, 0.16), 1); bigH.scaling.set(21, 16, 1); bigH.position.set(0, BY, BZf + 0.66);
   const bigFloor = K.halo(new C3(0.07, 0.088, 0.135), 1); bigFloor.scaling.set(9, 7, 1); bigFloor.position.set(0, YA + 0.04, ZA - 2.2); bigFloor.rotation.x = Math.PI / 2;   // its light on landing A
   // its light thrown out into the haze over the void, toward the stair, dust turning in it; it dies with the screen
-  const screenShaft = K.shaft({ name: "screenShaft", p: new V3(0, BY, BZf + 0.3), u: new V3(BW * 0.45, 0, 0), v: new V3(0, BH * 0.45, 0), d: new V3(0, -7, 18), spread: 1.35, k: 0.075, color: new C3(0.62, 0.7, 0.95) });
+  const screenShaft = K.shaft({ name: "screenShaft", p: new V3(0, BY, BZf + 0.61), u: new V3(BW * 0.45, 0, 0), v: new V3(0, BH * 0.45, 0), d: new V3(0, -7, 18), spread: 1.35, k: 0.075, color: new C3(0.62, 0.7, 0.95) });
   K.motes([screenShaft], 70);
   // what it says: SITE.crt, a line at a time, typed out, held, wiped; snow and a ghost of the cross between
   const SAY = (S.crt && S.crt.length ? S.crt : ["are you still there"]).map((l) => { const out = [""]; String(l).split(" ").forEach((w) => { const i = out.length - 1; if ((out[i] + " " + w).trim().length > 15 && out[i]) out.push(w); else out[i] = (out[i] + " " + w).trim(); }); return out; });
@@ -212,7 +197,7 @@ BETH_ROOM(1, function (K) {
   // CAM 02. When you stand on landing A, under it, the screen stops showing the chapel and shows the landing instead,
   // from high behind you: the parapets, the two stair heads, the glow of the screen itself on the floor, and one
   // small figure standing in it, which moves when you move. It cuts back when you leave.
-  let camYou = 0, youX = 0, youZ = 0;
+  let visitorTime = 0, camYou = 0, youX = 0, youZ = 0;
   function drawYou(t) {
     const g = bg, W = 96, H = 72, jit = Math.random() < 0.06 ? 1 : 0;
     g.fillStyle = "#06080e"; g.fillRect(0, 0, W, H);
@@ -223,6 +208,13 @@ BETH_ROOM(1, function (K) {
     const k = Math.max(0, Math.min(1, (youZ - (Z0 + 1.4)) / (ZA - Z0 - 1.4))), fy = 24 + k * 38, fx = 48 - youX / FX * (14 + k * 22) + jit, sc = 0.6 + k * 0.7;
     g.fillStyle = "rgba(0,0,0,0.5)"; g.fillRect(fx - 2 * sc, fy, 5 * sc, 2);
     g.fillStyle = "#dfe8fa"; g.fillRect(fx - sc, fy - 7 * sc, 2 * sc + 1, 7 * sc); g.fillRect(fx - sc * 0.5, fy - 9.5 * sc, sc + 1, 2.5 * sc);   // you
+    // An impossible second visitor descends the other stair, on the monitor only.
+    const age=t+markOff-visitorTime;
+    if (age>.5 && age<4.7) {
+      const x=fx>48?25:70, y=Math.floor(61-(age-.5)*6);
+      g.fillStyle="#acb9cd";g.fillRect(x,y-8,3,3);g.fillRect(x-1,y-5,5,7);
+      g.fillRect(x,y+2,1,3);g.fillRect(x+2,y+2,1,age*7%2<1?2:4);
+    }
     for (let i = 0; i < 160; i++) { g.fillStyle = Math.random() < 0.3 ? "#6c7890" : "#2a3142"; g.fillRect((Math.random() * W) | 0, (Math.random() * H) | 0, 1, 1); }
     PX.text(g, "CAM 02", 4, 6, { font: PX.LABEL, size: 5, color: "#c9d4ea" }); if ((t * 1.2 | 0) % 2) { g.fillStyle = "#c9d4ea"; g.fillRect(W - 8, 4, 3, 3); }
     g.fillStyle = "rgba(0,0,0,0.34)"; for (let y = 0; y < H; y += 2) g.fillRect(0, y, W, 1);
@@ -258,6 +250,21 @@ BETH_ROOM(1, function (K) {
     const cyc = t % 16, show = cyc > 5 && cyc < 12 ? Math.pow(Math.sin((cyc - 5) / 7 * Math.PI), 1.5) : 0;
     g.fillStyle = "rgba(2,3,6,0.5)"; g.fillRect(0, 0, W, H);
     for (let i = 0; i < 150; i++) { const v = 30 + Math.random() * 70; g.fillStyle = `rgb(${v * 0.75 | 0},${v * 0.85 | 0},${v | 0})`; g.fillRect((Math.random() * W) | 0, (Math.random() * H) | 0, 1, 1); }
+    // Registration marks on the tube. A phosphor trace follows the descending visitor.
+    const lock = Math.max(0, Math.min(1, (4-youZ)/17));
+    const cx0=48+Math.round(7*Math.sin(t*.64)*(1-lock));
+    g.fillStyle="#54617a";
+    for(let k=0;k<13;k++){
+      const x=12+k*6;g.fillRect(x,8,1,k%3?1:3);g.fillRect(x,62,1,1);
+    }
+    for(let j=0;j<64;j++){
+      const a=j*Math.PI/32,x=cx0+Math.round(Math.cos(a)*22),y=35+Math.round(Math.sin(a)*22);
+      g.fillStyle=j%4?"#344461":"#a4b5cf";g.fillRect(x,y,1,1);
+    }
+    for(const sign of [-1,1]){
+      g.fillStyle="#aab9d9";g.fillRect(cx0+sign*26,31,1,9);g.fillRect(cx0+sign*26-3,35,7,1);
+    }
+    g.fillStyle="rgba(150,175,210,.32)";g.fillRect(cx0-1,17,2,36);g.fillRect(cx0-10,40,20,2);
     if (show > 0.02) {
       const cx = W / 2 + (Math.random() < 0.05 ? ((Math.random() * 3) | 0) - 1 : 0);
       g.fillStyle = `rgba(150,170,225,${0.1 * show})`; g.fillRect(cx - 3, 8, 6, 48); g.fillRect(cx - 14, 38, 28, 5);
@@ -280,7 +287,10 @@ BETH_ROOM(1, function (K) {
   // the void, it lifts slowly onto THE SCREEN, and holds on it all the way down to the landing (tipping up to it, at
   // most 0.42, as you come under it).
   const smooth = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
-  K.look({ when: (x, y, z) => Math.abs(x) < 1.4 && z > ZA + 0.05 && z < ST.z(2) && y - 1.65 > YA + 0.25, p: (x, y, z, a) => {
+  K.look({ when: (x, y, z) => Math.abs(x) < 1.4 && z > ZA + 0.05 && z < ST.z(2) && y - 1.65 > YA + 0.25 &&
+    // The nave shares this entire footprint. Sample the walking ramp at this z,
+    // including its first few treads before the room label changes.
+    Math.abs(y - 1.65 - ST.y((ST.z(0) - z) / ST.RUN)) < ST.RISE * 1.25, p: (x, y, z, a) => {
     if (Math.cos(a) > 0.3) return null;                                        // facing back up the stair
     const i = (ST.z(0) - z) / ST.RUN, scr = bigOn ? Math.max(-0.42, -Math.atan2(BY - y, Math.max(0.5, z - BZf))) : 0.3;
     const k = smooth(100, 124, i), land = smooth(144, 152.5, i);                // v38: the last four steps come down onto the landing
@@ -428,7 +438,7 @@ BETH_ROOM(1, function (K) {
       }
       if (ctx.room !== 1 || !slotL) return;
       fallStep(dt, t, e);
-      { const on = Math.abs(e.y - 1.65 - YA) < 0.6 && e.z < ZA - 0.4 ? 1 : 0; if (on && !camYou) { K.sfx("static"); K.fx.kick = Math.max(K.fx.kick, 0.08); } camYou = on; youX = e.x; youZ = e.z; }
+      { const on = Math.abs(e.y - 1.65 - YA) < 0.6 && e.z < ZA - 0.4 ? 1 : 0; if (on && !camYou) { visitorTime=t; K.sfx("static"); K.fx.kick = Math.max(K.fx.kick, 0.08); } camYou = on; youX = e.x; youZ = e.z; }
       const y = ctx.eye.y - 1.65, k = Math.min(1, dt * 1.2);
       // the cross comes up out of the snow just as you come out of the ceiling, and holds while you come down toward it
       // (its 16 s cycle used to run on its own, so you could walk the whole stair and never see it). Once each way down.
@@ -451,7 +461,7 @@ BETH_ROOM(1, function (K) {
       mistStep(dt, t); rackStep(dt, t); screenShaft.dim = flick * 0.9 + 0.1 * bigK;
       const breathe = 0.9 + Math.sin(t * 0.9) * 0.1; doorL.intensity = 1.1 * breathe; doorH.visibility = breathe; lit(lineM, 0.6 + breathe * 0.4);
       // on the floor: each row of the stacks loses its lamps as you pass it. Behind you there is nothing left on.
-      if (e.y < SF + 2.2) ROWS.forEach((z, r) => K.once("row" + r, e.z > z + 1.4, () => { leds.forEach((q) => { if (q.r === r) q.off = true; }); K.sfx("relay"); K.fx.kick = Math.max(K.fx.kick, 0.06); }));
+      if (e.y < SF + 2.2) ROWS.forEach((z, r) => K.once("row" + r, e.z > z + 1.4, () => { if(K.closeBrood)K.closeBrood(r); leds.forEach((q) => { if (q.r === r) q.off = true; }); K.sfx("relay"); K.fx.kick = Math.max(K.fx.kick, 0.06); }));
       leds.forEach((q) => { q.led.material = q.off ? ledOff : Math.sin(t * (2.3 + q.ph * 3) + q.ph * 40) > -0.94 && Math.random() > 0.012 ? ledOn : ledOff; });   // they burn steadily, and gutter now and then
       if (!done && y < SF + 0.3) { done = true; K.solved(1, S.lines && S.lines.dark); }
     },

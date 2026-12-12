@@ -456,7 +456,8 @@
         if (m.mesh.position.y <= m.w.y) {
           m.live = false; m.mesh.setEnabled(false);
           const p = m.mesh.position; m.w.disturb(p.x, p.z, 0.07, 0.22);
-          if (V3.Distance(p, eye) < 16 && window.SOUND) SOUND.sfx("drip");
+          const distance = V3.Distance(p, eye);
+          if (distance < 16 && window.SOUND) SOUND.sfx("drip", distance);
         }
       });
     }
@@ -467,6 +468,7 @@
 
     // ---------------- build the rooms ----------------
     const rooms = builders.map((b) => b(K));
+    const foundryStep = opts.exportMode ? null : window.installFoundry(K);
     const mergedParts = {};
     Object.keys(parts).forEach((k) => {
       parts[k].forEach((q) => { if (!q.isVerticesDataPresent(BABYLON.VertexBuffer.ColorKind)) q.setVerticesData(BABYLON.VertexBuffer.ColorKind, new Array(q.getTotalVertices() * 4).fill(1)); });
@@ -482,7 +484,7 @@
     // painted light and dirt (white if it has none). Objects whose names start with "_" are guides and are ignored.
     if (K.kit && !opts.exportMode) {
       const over = {}; Object.keys(K.kit).forEach((f) => { if (f.indexOf("w_") === 0) Object.assign(over, K.kit[f]); });
-      Object.keys(mergedParts).forEach((k) => { if (over[k]) fromBlender(mergedParts[k], over[k], k); });
+      Object.keys(mergedParts).forEach((k) => { if (over[k] && !["church","plaza","pew","stacks","cablesR3","descent"].includes(k)) fromBlender(mergedParts[k], over[k], k); });
     }
     function fromBlender(dst, src, k) {
       const P = src.getVerticesData("position"), Nn = src.getVerticesData("normal"), C = src.getVerticesData("color"), I = src.getIndices(); if (!P || !I || !I.length) return;
@@ -570,6 +572,7 @@
       for (let i = rings.length - 1; i >= 0; i--) { const r = rings[i]; r.t += dt; const s = 0.3 + r.t * r.sp; r.r.scaling.set(s, 0.1, s); r.m.alpha = Math.max(0, r.a * (1 - r.t / r.life)); if (r.t > r.life) { r.r.dispose(); r.m.dispose(); rings.splice(i, 1); } }
       dripStep(dt, eye, room); eventStep(dt);
       const ctx = { eye, room, camera };
+      if (foundryStep) foundryStep(ctx,dt);
       rooms.forEach((r) => r.update && r.update(dt, t, ctx));
     }
 

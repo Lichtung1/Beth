@@ -5,7 +5,7 @@
    draws its own concrete, so they would be a megabyte of dead weight)."""
 import os, base64, json
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-USED = {"props"}
+USED = {"props", "equipment"}
 out = {"models": {}, "textures": {}}
 for f in sorted(os.listdir(os.path.join(R, "models"))):
     if f.endswith(".glb"):

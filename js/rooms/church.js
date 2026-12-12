@@ -41,8 +41,7 @@ BETH_ROOM(0, function (K) {
     K.propLight("test", { amb: [0.62, 0.66, 0.7], sun: { d: [0.3, -0.6, 0.7], c: [0.4, 0.42, 0.45] } });
     Object.keys(ASSETS.props.props).forEach((n, i) => { const big = Math.max(...K.propSize(n)) > 0.8, x = -4 + (i % 5) * 2, z = -28 + Math.floor(i / 5) * 2.2; K.prop("test", n, x, big ? -1.8 : -0.9, z, { ry: 0.5 }); if (!big) K.box("church", 0.5, 0.9, 0.5, x, -1.35, z); });
   }
-  const farC = K.mat("farC", { tex: panels(41, { bands: 4, streaks: 14 }), color: new C3(0.8, 0.86, 1), spec: new C3(0.06, 0.07, 0.09), pow: 18 }); farC._dwNoWarp = true;   // the city: its faces are huge and never cut up, so the PS1 texture sliding swam on them
-  K.part("church", shell); K.part("far", farC); K.part("nave", inner); K.part("plaza", snow); K.part("naveFloor", paving); K.part("pew", K.dark);
+  K.part("church", shell); K.part("nave", inner); K.part("plaza", snow); K.part("naveFloor", paving); K.part("pew", K.dark);
   const E = (...a) => K.slab("church", ...a), N = (...a) => K.slab("nave", ...a);
   const SILVER = new C3(0.86, 0.92, 1), GREEN = new C3(0.35, 1, 0.6);
   const lightM = (c, fog) => { const m = K.glow("lightM", c); m.backFaceCulling = false; m.fogEnabled = !!fog; return m; };
@@ -52,47 +51,35 @@ BETH_ROOM(0, function (K) {
 
   // ---------------- ground ----------------
   // the forecourt lies 1.8 m below the church; a retaining wall, and a broad stair cut into it
-  const LOW = -1.8, SZ0 = -6, SZ1 = -2, SX = 10;
-  K.slab("plaza", -140, 140, -3, LOW, -90, SZ0); K.slab("plaza", -140, 140, -3, 0, SZ1, 10);
+  const LOW = -1.8, SZ0 = -9, SZ1 = -2, SX = 14;
+  // Bake shelter into snow vertices. Leave the walk down the centre pale.
+  function snowField(level,rows){
+    const cols=[-140,-65,-49,-43,-31,-19,-12,-4,0,4,12,19,31,43,49,65,140];
+    const pos=[],indices=[],uvs=[],colors=[],normals=[],N=cols.length;
+    rows.forEach((z,j)=>cols.forEach((x,i)=>{
+      const ax=Math.abs(x), t=j*N+i;
+      pos.push(x,level,z);normals.push(0,1,0);uvs.push(x/6,z/6);
+      const ramp=(a,b,t)=>Math.min(1,Math.max(0,(t-a)/(b-a)));
+      const edge=.42*ramp(29,49,ax), back=.38*ramp(-36,-54,z);
+      const porch=.65*ramp(1,7,z)*(1-ramp(12,19,ax)), wing=.29*ramp(0,9,z);
+      const k=.97-Math.max(edge,back,porch,wing);
+      colors.push(k*.96,k,Math.min(1,k+.054),1);
+      if(i*j)indices.push(t-N-1,t-N,t,t-N-1,t,t-1);
+    }));
+    const m=new BABYLON.Mesh('snowfield',scene),v=new BABYLON.VertexData();
+    Object.assign(v,{positions:pos,indices,normals,colors,uvs});v.applyToMesh(m);K.put('plaza',m);
+  }
+  snowField(LOW,[-115,-65,-54,-49,-43,-38,-31,-24,-18,-12,SZ0]);
+  snowField(0,[SZ1,0,2,3.6,5,7,8.4,10]);
   K.slab("plaza", -140, -SX - 0.05, -3, 0, SZ0, SZ1); K.slab("plaza", SX + 0.05, 140, -3, 0, SZ0, SZ1);      /* clear of the retaining walls' faces */
-  for (let i = 0; i < 10; i++) K.slab("plaza", -SX + 0.03, SX - 0.03, -3,      /* 3 cm in from the walls either side: flush, they flickered */ LOW + 0.18 * (i + 1), SZ0 + 0.4 * i, SZ0 + 0.4 * (i + 1));
+  for (let i = 0; i < 10; i++) K.slab("plaza", -SX + 0.03, SX - 0.03, -3,      /* 3 cm in from the walls either side: flush, they flickered */ LOW + 0.18 * (i + 1), SZ0 + 0.7 * i, SZ0 + 0.7 * (i + 1));
   K.slab("church", -140, -SX, LOW - 0.2, 0.12, SZ0 - 0.2, SZ0); K.slab("church", SX, 140, LOW - 0.2, 0.12, SZ0 - 0.2, SZ0);
   [-1, 1].forEach((s) => { K.slab("church", s < 0 ? -SX - 0.6 : SX, s < 0 ? -SX : SX + 0.6, LOW - 0.2, 0.7, SZ0 - 0.8, SZ1 + 0.4); K.slab("plaza", s < 0 ? -SX - 0.6 : SX, s < 0 ? -SX : SX + 0.6, 0.7, 0.82, SZ0 - 0.8, SZ1 + 0.4); });
-  // drifts against the foot of the building
-  for (let k = 0; k < 22; k++) { const x = (D() < 0.5 ? -1 : 1) * (2.8 + D() * 15), w = 1.5 + D() * 4; K.box("plaza", w, 0.2 + D() * 0.35, 0.8 + D() * 1.4, x, 0.05, 8.7 - D() * 0.5, (D() - 0.5) * 0.3); }
-  K.slab("plaza", -26, -13.5, 4.5, 4.62, 2, 3.2);
-  K.slab("plaza", -140, -9, -1, 0, 10, 220); K.slab("plaza", 9, 140, -1, 0, 10, 220); K.slab("plaza", -9, 9, -1, 0, 46, 220);
-
-  // ---------------- the church, outside ----------------
-  E(-12, -1.2, 0, 20, 9.2, 10); E(1.2, 12, 0, 20, 9.2, 10); E(-1.2, 1.2, 6, 20, 9.2, 10);      // the front: one wall, one door
-  E(-3.2, -2.2, 0, 15, 3.5, 9.2); E(2.2, 3.2, 0, 15, 3.5, 9.2); E(-2.2, 2.2, 6, 6.7, 4.5, 9.2); // blades either side of the door, a slab between
-  E(-6.4, -5.8, 0, 23, 6.5, 9.2); E(5.8, 6.4, 0, 23, 6.5, 9.2);                                 // taller, thinner blades
-  E(-9, -8, 0, 18, 10, 46); E(8, 9, 0, 18, 10, 46); E(-9, 9, 17, 18, 10, 46);                   // the body
-  E(-17, -9, 0, 9, 10.4, 44); E(9, 17, 0, 9, 10.4, 44);                                         // low shoulders
-  for (let z = 14; z < 42; z += 6) { E(-18, -17, 0, 12, z, z + 1); E(17, 18, 0, 12, z, z + 1); } // their fins
-  E(13.5, 17, 0, 36, 4, 8); E(17.6, 19, 0, 27, 5, 7.5); E(17, 17.6, 22, 23, 5.5, 7);            // the bell tower: two slabs and a tie
-  E(15.2, 15.3, 36, 41, 5.9, 6.1);                                                              // its mast
-  E(-26, -13.5, 0, 4.5, 2, 3.2);                                                                // a screen wall to the left
-  // SNOW ON THE BUILDING. You are always below these ledges, so what you see is the lip: each cap is a little wider
-  // than the concrete under it and has some thickness, a white line along every top edge, uneven from piece to piece.
-  const SN = TEX.rng(91);
-  const cap = (x0, x1, top, z0, z1, seg) => {
-    const alongX = x1 - x0 >= z1 - z0, len = alongX ? x1 - x0 : z1 - z0, n = Math.max(1, Math.round(len / (seg || 3.2)));
-    for (let i = 0; i < n; i++) {
-      const a = i / n, b = (i + 1) / n, t = 0.1 + SN() * 0.16, o = 0.05 + SN() * 0.05;
-      if (alongX) K.slab("plaza", x0 + (x1 - x0) * a - (i ? 0 : o), x0 + (x1 - x0) * b + (i === n - 1 ? o : 0), top, top + t, z0 - o, z1 + o);
-      else K.slab("plaza", x0 - o, x1 + o, top, top + t, z0 + (z1 - z0) * a - (i ? 0 : o), z0 + (z1 - z0) * b + (i === n - 1 ? o : 0));
-    }
-  };
-  cap(-12, 12, 20, 9.2, 10);                                                                    // the front wall
-  [-1, 1].forEach((s) => {
-    const X = (a, b) => (s < 0 ? [-b, -a] : [a, b]);
-    cap(...X(2.2, 3.2), 15, 3.5, 9.2); cap(...X(5.8, 6.4), 23, 6.5, 9.2);                         // the blades
-    cap(...X(9, 17), 9, 10.4, 44, 4.2);                                                         // the shoulders
-    for (let z = 14; z < 42; z += 6) cap(...X(17, 18), 12, z, z + 1);                            // their fins
-  });
-  cap(-2.2, 2.2, 6.7, 4.5, 9.2); cap(13.5, 17, 36, 4, 8); cap(17.6, 19, 27, 5, 7.5); cap(17, 17.6, 23, 5.5, 7);
-  K.slab("plaza", -1.36, 1.36, 9.6, 9.67, 9.1, 9.2);                                          // a sill of snow on the arm of the front cross
+  // The new shell surrounds the original nave. Keep this backing entirely behind the cross.
+  const SN=TEX.rng(91);
+  E(-12,-1.2,0,17,9.3,10); E(1.2,12,0,17,9.3,10); E(-1.2,1.2,5.56,17,9.3,10);
+  E(-9,-8,0,18,10,46); E(8,9,0,18,10,46); E(-9,9,17,18,10,46);
+  K.slab("plaza",-140,-9,-1,0,10,170); K.slab("plaza",9,140,-1,0,10,170);
   // SNOW BLOWN IN: one low tongue of drift through the doorway and a few metres down the nave. A single soft mound
   // (a displaced grid, not boxes), in the daylight with the rest of the snow, its vertex colours falling away from
   // white at the sill to almost nothing at its tip, so it is bright where the door's light lands and lost in the dark.
@@ -102,8 +89,9 @@ BETH_ROOM(0, function (K) {
     for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) {
       const k = j / NZ, u = i / NX * 2 - 1, w = halfW(k), edge = 1 - u * u, lump = 0.75 + SN() * 0.5;
       const h = i === 0 || i === NX || j === NZ ? 0 : (k < 0.12 ? k / 0.12 : Math.pow(1 - (k - 0.12) / 0.88, 1.25)) * 0.2 * Math.pow(edge, 0.7) * lump;
-      pos.push(u * w + (k > 0.3 ? Math.sin(k * 5) * 0.25 * (k - 0.3) : 0), h - 0.012, Z_A + k * LEN); uv.push(u * w / 3, k * LEN / 3);
-      const c = Math.max(0.14, k < 0.3 ? 1 : 1 - (k - 0.3) / 0.7 * 0.9); col.push(c, c, c * 1.02 > 1 ? 1 : c * 1.02, 1);
+      pos.push(u * w + (k > 0.3 ? Math.sin(k * 5) * 0.25 * (k - 0.3) : 0), h - 0.012 - .026*k*(1+Math.sin(i*4+j*.8)), Z_A + k * LEN); uv.push(u * w / 3, k * LEN / 3);
+      const fade = Math.max(0,1-(k-.13)*1.21);
+      const c = Math.min(1,.09+fade*fade*(.39+.59*edge)*lump); col.push(c, c, c * 1.02 > 1 ? 1 : c * 1.02, 1);
     }
     for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const p = j * (NX + 1) + i; idx.push(p, p + NX + 1, p + 1, p + 1, p + NX + 1, p + NX + 2); }
     const nrm = []; BABYLON.VertexData.ComputeNormals(pos, idx, nrm);
@@ -112,109 +100,21 @@ BETH_ROOM(0, function (K) {
     K.put("plaza", m);
   }
 
-  // the inverted cross on the front, lit from inside; a slit in the tower
-  glowPlane(0.3, 9, 0, 12.5, 9.14); glowPlane(2.6, 0.3, 0, 9.8, 9.13); glowPlane(0.22, 11, 15.25, 26, 3.95);
-  halo(new C3(0.3, 0.36, 0.5), 3, 12, 0, 12.5, 9.0); halo(new C3(0.3, 0.36, 0.5), 6, 2.4, 0, 9.8, 9.0); halo(new C3(0.2, 0.25, 0.36), 2.4, 13, 15.25, 26, 3.8);
+  // Light source behind the deep cross-shaped void in the sloping wall.
+  const slot=(w,h,y)=>{
+    const blade=glowPlane(w,h*Math.hypot(1,.158),0,y,3.65+(y-5.56)*.158+.041);
+    blade.rotation.x=Math.atan(.158);
+  };
+  slot(.49,13.12,13.86);slot(4.76,.51,9.805);
+  halo(new C3(.16,.19,.23),2.3,14,0,13.86,4.78).rotation.x=Math.atan(.158);
+  halo(new C3(.17,.19,.22),6.4,1.45,0,9.805,3.56);
   // low lamps up the approach
   const posts = [], lampRows = [];        // THE LAMPS KNOW YOU: each pair comes on as you reach it and goes out behind you (lampStep)
-  [-27, -18, -9].forEach((z) => [-4.2, 4.2].forEach((x) => {
+  [-11].forEach((z) => [-8.6, 8.6].forEach((x) => {
     let row = lampRows.find((q) => q.z === z); if (!row) lampRows.push(row = { z, m: lightM(SILVER.clone()), hs: [], k: 0, on: false, ft: 0 });
     K.box("church", 0.32, 0.9, 0.32, x, LOW + 0.45, z); glowPlane(0.24, 0.1, x, LOW + 0.78, z - 0.165, 0, row.m); K.box("plaza", 0.36, 0.08, 0.36, x, LOW + 0.94, z);
     row.hs.push(halo(new C3(0.2, 0.25, 0.36), 2.6, 2.2, x, LOW + 0.6, z - 0.3, true)); posts.push([x, z]);
   }));
-  // the city, far off: slabs and blades dissolving into the glow
-  for (let i = 0; i < 22; i++) {
-    const back = i < 8, x = back ? (D() - 0.5) * 240 : (D() < 0.5 ? -1 : 1) * (55 + D() * 110), z = back ? 110 + D() * 110 : -40 + D() * 190;
-    const w = 10 + D() * 18, h = 30 + D() * 85, d = 10 + D() * 18;
-    K.box("far", w, h, d, x, h / 2 - 2, z, 0, 8);
-    if (D() < 0.7) K.box("far", w * 0.3, h * 1.18, d * 1.15, x + (D() - 0.5) * w * 0.6, h * 0.59, z, 0, 8);
-    if (D() < 0.5) K.box("far", w * 1.5, 3, d * 0.5, x + w * 0.6, h * (0.45 + D() * 0.3), z, 0, 8);
-    if (D() < 0.5) K.box("far", 0.5, 16, 0.5, x, h + 8, z);
-  }
-
-  // THE CITY. The church stands in the bottom of it. All round, close enough to lean over you and half lost in the
-  // snow, things too big to be buildings, after the photographs the band sent:
-  //   SHAFTS   a cluster of tall plain shafts of different heights pushed together, a black slit where two meet, one
-  //            foot leaning out (battered), a closed box hung off the side with a few small square holes in it
-  //   BOXES    a core with long boxes cantilevered off it at different heights, a black strip of window along each,
-  //            and ramps running diagonally between them
-  //   GATES    two legs and a slab across them          MASSES   wider at each storey as they rise
-  //   VIADUCTS two road decks on flared piers crossing overhead, one of them right over the church steps; now and
-  //            then a few lights go along the upper one, slowly, and are gone
-  // All plain boxes (12 triangles) or tapered ones, never the cut-up kind: there are many and they are only seen in fog.
-  const lite = (w, h, d, x, y, z, ry, part) => { const m = mesh.CreateBox("fb", { width: w, height: h, depth: d }, scene), uv = m.getVerticesData("uv"); for (let i = 0; i < uv.length; i++) uv[i] *= (i % 2 ? h : Math.max(w, d)) / 9; m.setVerticesData("uv", uv); m.position.set(x, y, z); m.rotation.y = ry || 0; return K.put(part || "far", m); };
-  // a box whose top and bottom are scaled: top > 1 flares upward (a pier head), bot > 1 spreads the foot (a battered wall)
-  const taper = (w, h, d, x, y, z, ry, top, bot, part) => { const m = lite(w, h, d, x, y, z, ry, part), P = m.getVerticesData("position"); for (let i = 0; i < P.length; i += 3) { const k = P[i + 1] > 0 ? top : bot; P[i] *= k; P[i + 2] *= k; } m.setVerticesData("position", P); return m; };
-  K.part("farWin", K.dark);
-  const movers = [];
-  {
-    const BR = TEX.rng(1977), N = K.mobile ? 20 : 26, tops = [];
-    for (let i = 0; i < N; i++) {
-      const a = (i + BR() * 0.6) / N * Math.PI * 2, near = i % 3 === 0, dist = near ? 56 + BR() * 10 : 70 + BR() * 28, cx = Math.sin(a) * dist, cz = -6 + Math.cos(a) * dist;
-      if (Math.abs(cx) < 32 && cz > 0 && cz < 72) continue;                                      // not on top of the church
-      const ca = Math.cos(a), sa = Math.sin(a), at = (lx, lz) => [cx + ca * lx + sa * lz, cz - sa * lx + ca * lz];   // local x = along its front, local -z = toward you
-      const put = (w, h, d, lx, y, lz, part) => { const [x, z] = at(lx, lz); return lite(w, h, d, x, y, z, a, part); };
-      const h = (near ? 50 : 72) + BR() * 70, kind = BR();
-      if (kind < 0.4) {                                                                          // SHAFTS
-        const n = 3 + (BR() * 3 | 0); let lx = -n * 3.4;
-        for (let k = 0; k < n; k++) {
-          const w = 5 + BR() * 5, d = 9 + BR() * 7, hh = h * (0.62 + BR() * 0.5), lz = (BR() - 0.5) * 5;
-          put(w, hh, d, lx + w / 2, hh / 2 - 3, lz);
-          if (k) put(0.9, hh * 0.78, 0.8, lx, hh * 0.52, lz - d / 2 + 0.2, "farWin");             // the slit where it meets its neighbour
-          if (k === 1) { const [x, z] = at(lx + w / 2, lz - d / 2 - 1.5); taper(w, hh * 0.42, 5, x, hh * 0.21 - 3, z, a, 0.55, 1.5); }   // the leaning foot
-          lx += w + 0.2;
-        }
-        const bw = 9 + BR() * 5, by = h * (0.5 + BR() * 0.25), bx = (BR() < 0.5 ? -1 : 1) * (n * 3.4 + bw * 0.3);
-        put(bw, h * 0.2, 9, bx, by, -3.5); for (let q = 0; q < 6; q++) put(1.3, 1.3, 0.5, bx - 2.2 + (q % 3) * 2.2, by + 1.5 - (q / 3 | 0) * 2.6, -8.05, "farWin");
-        for (let q = 0; q < 3; q++) put(0.3, 9 + q * 3, 0.3, -6 + q * 5, h * 1.05 + 3, 0);
-      } else if (kind < 0.72) {                                                                  // BOXES
-        put(8, h, 9, 0, h / 2 - 3, 0); put(4, h * 0.8, 4, 6, h * 0.4 - 3, 3);
-        let prev = null;
-        for (let k = 0, n = 3 + (BR() * 2 | 0); k < n; k++) {
-          const sgn = k % 2 ? 1 : -1, len = 14 + BR() * 9, y = h * (0.22 + 0.66 * k / (n - 1)) , lx = sgn * (len / 2 + 1), lz = -3 - BR() * 4;
-          put(len, 6.5, 9, lx, y, lz); put(len * 0.82, 1.5, 0.5, lx, y + 0.8, lz - 4.6, "farWin"); put(0.5, 1.5, 6.5, lx + sgn * len / 2, y + 0.8, lz, "farWin");
-          put(len + 1.5, 0.8, 10, lx, y + 3.6, lz);                                             // its roof slab, oversailing
-          if (prev) { const [x, z] = at(0, lz - 1), rise = y - prev, run = Math.hypot(rise, 16), r = mesh.CreateBox("ramp", { width: run, height: 1.3, depth: 4 }, scene); r.position.set(x, (y + prev) / 2 - 2, z); r.rotation.set(0, a, Math.atan2(rise, 16) * sgn); K.put("far", r); }
-          prev = y;
-        }
-      } else if (kind < 0.86) {                                                                  // GATES
-        const span = 22 + BR() * 12, d = 10 + BR() * 6;
-        [-1, 1].forEach((q) => { const [x, z] = at(q * span / 2, 0); taper(5, h, d * 0.7, x, h / 2 - 3, z, a, 0.8, 1.25); });
-        put(span + 14, 9 + BR() * 9, d, 0, h - 3, 0); put(span + 6, 2.4, d * 0.4, 0, h * 0.5, 0); put(span * 0.7, 1.4, 0.5, 0, h - 2, -d / 2 - 0.1, "farWin");
-      } else {                                                                                   // MASSES
-        const w = 12 + BR() * 10, d = 11 + BR() * 8, n = 3 + (BR() * 2 | 0);
-        for (let k = 0; k < n; k++) { put(w * (0.55 + k * 0.3), h / n + 0.5, d * (0.55 + k * 0.26), 0, h / n * (k + 0.5) - 3, 0); put(w * (0.5 + k * 0.3), 1.1, 0.5, 0, h / n * (k + 0.75) - 3, -d * (0.55 + k * 0.26) / 2 - 0.1, "farWin"); }
-      }
-      tops.push([cx, h, cz]);
-    }
-    for (let i = 0; i < tops.length; i++) {                                                      // bridges from each to the next but one
-      const A = tops[i], B = tops[(i + 2) % tops.length], len = Math.hypot(B[0] - A[0], B[2] - A[2]); if (len > 85 || BR() < 0.5) continue;
-      const y = Math.min(A[1], B[1]) * (0.35 + BR() * 0.4); lite(len, 2.6, 4, (A[0] + B[0]) / 2, y, (A[2] + B[2]) / 2, -Math.atan2(B[2] - A[2], B[0] - A[0]));
-    }
-    // VIADUCTS
-    [[[-150, -92], [160, -28], 44, 10], [[-130, 58], [140, -66], 66, 12]].forEach(([p0, p1, y, w], vi) => {
-      const dx = p1[0] - p0[0], dz = p1[1] - p0[1], len = Math.hypot(dx, dz), ry = -Math.atan2(dz, dx), nx = -dz / len, nz = dx / len;
-      lite(len, 3.2, w, (p0[0] + p1[0]) / 2, y, (p0[1] + p1[1]) / 2, ry); lite(len, 1.2, w * 0.45, (p0[0] + p1[0]) / 2, y - 2.2, (p0[1] + p1[1]) / 2, ry);
-      [-1, 1].forEach((q) => lite(len, 1.5, 0.5, (p0[0] + p1[0]) / 2 + nx * q * w / 2, y + 2.3, (p0[1] + p1[1]) / 2 + nz * q * w / 2, ry));
-      for (let d0 = 20; d0 < len; d0 += 46) { const x = p0[0] + dx * d0 / len, z = p0[1] + dz * d0 / len; if (Math.abs(x) < 49 && z > -49 && z < 52) continue; taper(5.5, y - 1, 4.2, x, (y - 1) / 2 - 2, z, ry, 1.9, 1.15); }
-      if (vi) for (let k = 0; k < 3; k++) { const hl = K.halo(new C3(0.5, 0.56, 0.7), 1, true); hl.scaling.set(2.6, 2.6, 1); hl.visibility = 0; movers.push({ hl, p0, dx, dz, len, y: y + 3.2, off: k * 7 }); }
-    });
-  }
-  let moverT = -6;                                                                               // the lights on the upper viaduct: one pass about every 50 s
-  function moverStep(dt) {
-    moverT += dt; if (moverT > 50) moverT = -4 - Math.random() * 20;
-    movers.forEach((q) => { const d = moverT * 7 + 12 - q.off, on = moverT > 0 && d > 0 && d < q.len; q.hl.visibility = on ? 0.9 : 0; if (on) q.hl.position.set(q.p0[0] + q.dx * (0.34 + d / q.len * 0.4), q.y, q.p0[1] + q.dz * (0.34 + d / q.len * 0.4)); });
-  }
-  // THE FRONT, worked up: the door sits in three stepped reveals; a battered buttress leans on the wall either side;
-  // black slits run up the face; a closed box hangs off the tower.
-  [-1, 1].forEach((q) => {
-    const X = (a0, b0) => (q < 0 ? [-b0, -a0] : [a0, b0]);
-    E(...X(1.75, 2.2), 0, 6, 7.0, 9.2); E(...X(1.45, 1.75), 0, 5.6, 8.1, 9.2);                    // reveals
-    taper(2.6, 15, 2.6, q * 9.6, 7.5, 8.2, 0, 0.5, 1.5, "church"); taper(2.2, 10, 2.2, q * 11.3, 5, 8.4, 0, 0.5, 1.4, "church");   // buttresses
-    K.box("pew", 0.45, 11, 0.12, q * 7.4, 11.5, 9.16); K.box("pew", 0.45, 7, 0.12, q * 4.6, 14.5, 9.16); K.box("pew", 0.3, 5, 0.12, q * 8.3, 13, 9.16);   // slits
-  });
-  E(-1.75, 1.75, 5.6, 6, 8.1, 9.2); E(-2.2, 2.2, 6, 6.2, 7.0, 9.2);
-  E(11.4, 13.5, 21, 27.5, 4.4, 7.6); K.box("pew", 0.12, 1.2, 2.2, 11.36, 24.6, 6); K.box("pew", 1.5, 1.2, 0.12, 12.4, 24.6, 4.36);              // the box on the tower, and its strip of window
   // THE NARTHEX, under the organ loft: you come in between two pairs of fins; a slot of cold light in the soffit either
   // side of the way; in each side bay a block basin, black water in it.
   [-1, 1].forEach((q) => {
@@ -223,44 +123,6 @@ BETH_ROOM(0, function (K) {
     N(...X(2.6, 3.45), 0, 0.92, 11.45, 12.25); K.box("pew", 0.62, 0.04, 0.6, q * 3.02, 0.93, 11.85);
     const sl = glowPlane(0.14, 1.5, q * 1.6, 6.77, 11.7, 0, lightM(new C3(0.5, 0.56, 0.68))); sl.rotation.x = Math.PI / 2; halo(new C3(0.06, 0.07, 0.1), 1.6, 5, q * 1.6, 4.4, 11.7);
   });
-
-  // THE LINES. Two pylons stand either side of the church and cables come down from them, and from the city behind
-  // you, into the roof. Each span is a handful of separate strands hanging in a true sag (a little different each,
-  // so they cross and gap like real ones), held apart by spreaders, and each span swings on its two ends in the
-  // wind: slowly, out of step with the others, harder in the gusts that blow the snow in at the door.
-  const spans = [];
-  {
-    const WR = TEX.rng(55);
-    function span(a, b, sag, r, n) {
-      const A = new V3(...a), B = new V3(...b), ax = B.subtract(A), len = ax.length(), side = V3.Cross(ax, new V3(0, 1, 0)).normalize(), parts = [];
-      const hang = (t, s) => { const c = 4 * s * t * (1 - t); return c * (1 + 0.18 * (2 * t - 1) * (2 * t - 1)); };       // close to a catenary: flatter in the middle, steeper at the ends
-      for (let k = 0; k < (n || 4); k++) {
-        const off = (k - ((n || 4) - 1) / 2) * 0.38, sk = sag * (0.9 + WR() * 0.25), pts = [];
-        for (let i = 0; i <= 20; i++) { const t = i / 20, q = ax.scale(t).add(side.scale(off * (0.35 + 0.65 * Math.sin(Math.PI * t)))); q.y -= hang(t, sk); pts.push(q); }
-        parts.push(mesh.CreateTube("strand", { path: pts, radius: r * (0.8 + WR() * 0.5), tessellation: 6 }, scene));
-      }
-      for (let j = 1; j < 5; j++) { const t = j / 5, q = ax.scale(t); q.y -= hang(t, sag * 1.02); const sp = mesh.CreateBox("spreader", { width: 0.12, height: 0.34, depth: 0.38 * (n || 4) * (0.35 + 0.65 * Math.sin(Math.PI * t)) + 0.2 }, scene); sp.position.copyFrom(q); sp.rotation.y = Math.atan2(ax.x, ax.z) + Math.PI / 2; parts.push(sp); }
-      [0, 1].forEach((e) => { for (let j = 0; j < 4; j++) { const c = mesh.CreateCylinder("ins", { height: 0.16, diameter: 0.7 - j * 0.08, tessellation: 7 }, scene); c.position.copyFrom(ax.scale(e ? 1 - 0.006 * (j + 1) * 100 / len : 0.006 * (j + 1) * 100 / len)); c.position.y -= hang(e ? 0.98 : 0.02, sag) * 0.3; c.rotationQuaternion = BABYLON.Quaternion.RotationAxis(side, Math.PI / 2); parts.push(c); } });   // insulators at each end
-      const m = BABYLON.Mesh.MergeMeshes(parts, true, true); m.material = K.dark; m.isPickable = false; m.position.copyFrom(A); m.rotationQuaternion = new BABYLON.Quaternion();
-      spans.push({ m, axis: ax.normalize(), ph: WR() * 6.3, sp: 0.35 + WR() * 0.3, amp: Math.min(0.09, 0.9 / Math.sqrt(sag + 2)) });
-    }
-    [[-41, 24, 96], [45, 38, 82]].forEach(([px, pz, ph], i) => {
-      const sg = px < 0 ? -1 : 1;
-      K.box("far", 2.2, ph, 7, px - 3.4, ph / 2 - 2, pz, 0, 8); K.box("far", 2.2, ph, 7, px + 3.4, ph / 2 - 2, pz, 0, 8);
-      [0.28, 0.5, 0.72, 0.94].forEach((k) => K.box("far", 15 + k * 5, 1.6, 3, px, ph * k, pz, 0, 8));
-      K.box("far", 0.5, 22, 0.5, px, ph + 9, pz);
-      span([px - sg * 6, ph * 0.72, pz], [sg * 6, 18.9, 16 + i * 14], 11, 0.085); span([px - sg * 7, ph * 0.5, pz], [sg * 8.5, 18.9, 30 + i * 8], 7, 0.07, 3);
-      span([px + sg * 9, ph * 0.94, pz], [px + sg * 90, ph * 0.6, pz + 30], 16, 0.09);
-      if (i) span([px - sg * 8, ph * 0.94, pz], [15.25, 40.5, 6], 13, 0.06, 2);
-    });
-    span([-16, 62, -112], [-3.4, 19.2, 12], 17, 0.085); span([19, 70, -112], [3.4, 19.2, 12], 19, 0.085);                     // from the city behind you, over the forecourt
-    span([-60, 44, -40], [-13, 17.6, 20], 9, 0.06, 3); span([58, 52, -30], [15.25, 39, 6], 10, 0.06, 3);                    // and in from the sides
-    K.part("wires", K.dark); [-3.4, 3.4, -6, 6].forEach((x, i) => K.box("wires", 0.9, 1.5, 0.9, x, 18.6, i < 2 ? 12 : 16));  // where they enter the roof
-  }
-  function windStep(t) {
-    const gustK = 0.5 + Math.max(0, Math.sin(t * 0.43) + Math.sin(t * 1.13) * 0.6) * 0.7;         // the same gusts that blow the snow in at the door
-    spans.forEach((s) => BABYLON.Quaternion.RotationAxisToRef(s.axis, (Math.sin(t * s.sp + s.ph) * 0.7 + Math.sin(t * s.sp * 2.3 + s.ph * 2) * 0.3) * s.amp * gustK + s.amp * 0.5 * gustK, s.m.rotationQuaternion));
-  }
 
   // ---------------- the nave ----------------
   N(-8, -1.2, 0, 16, 10, 10.8); N(1.2, 8, 0, 16, 10, 10.8); N(-1.2, 1.2, 6, 16, 10, 10.8);     // inside of the front wall
@@ -413,11 +275,32 @@ BETH_ROOM(0, function (K) {
   const doorM = K.mat("cDoorLeaf", { color: new C3(0.2, 0.23, 0.3), spec: new C3(0.55, 0.6, 0.72), pow: 50 });
   const doorLeaves = [-1, 1].map((s) => { const m = K.box(null, 1.2, 6, 0.22, s * 0.6, 3, 9.62); m.material = doorM; m.setEnabled(false); return m; });
   const prints = (function () {
-    const ms = [], put = (x, y, z) => { const p = mesh.CreatePlane("print", { width: 0.17, height: 0.36 }, scene); p.rotation.x = Math.PI / 2; p.position.set(x, y, z); ms.push(p); };
-    for (let i = 0, z = -29.6; z < SZ0 - 1; z += 0.72, i++) put(0.5 * Math.max(0, 1 - (z + 29.6) / 14) + (i % 2 ? 0.17 : -0.17), LOW + 0.03, z);
-    for (let i = 0, z = SZ1 + 0.5; z < 9; z += 0.72, i++) put(i % 2 ? 0.17 : -0.17, 0.035, z);
-    const m = BABYLON.Mesh.MergeMeshes(ms, true, true), pm = K.glow("printM", new C3(0.3, 0.35, 0.36)); pm.alpha = 0.6; m.material = pm;
- m.isPickable = false; m.setEnabled(false); return m;
+
+    // One tiny cutout for every sole, including the separate heel and tread.
+    const c=TEX.canvas(16,32),g=c.getContext("2d");
+    g.fillStyle="#fff";
+    for(let y=1;y<31;y++) {
+      if([5,10,15,21,22,26].includes(y))continue;
+      const w=y>21?5:Math.round(7*Math.sqrt(Math.max(0,1-((y-10)/11)**2)));
+      g.fillRect(8-w,y,2*w,1);
+    }
+    const ms=[];
+    let stride=0;
+    function put(x,y,z,yaw=0) {
+      const side=++stride%2?1:-1;
+      const p=mesh.CreateGround("sole",{width:.17,height:.34},scene);
+      p.rotation.y=yaw+side*.105;
+      p.position.set(x+.128*side*Math.cos(yaw),y+.016,z-.128*side*Math.sin(yaw));ms.push(p);
+    }
+    for(let z=-29.6;z<SZ0-.28;z+=.72) put(.5*Math.max(0,1-(z+29.6)/14),LOW,z);
+    for(let i=0;i<10;i++) put(0,LOW+.18*(i+1),SZ0+.7*(i+.5));
+    for(let z=SZ1+.4;z<9;z+=.72) put(0,0,z);
+    // The drift swallows the trail. On the other side it turns into the back row.
+    for(let z=15.1;z<16.6;z+=.65) put(0,0,z);
+    for(let i=1;i<=7;i++) put(-i*.63,0,16.52,-Math.PI/2);
+    const m=BABYLON.Mesh.MergeMeshes(ms,true,true),pm=K.glow("printM",new C3(.32,.395,.51));
+    pm.opacityTexture=K.dyn(c);pm.alpha=.43;m.material=pm;m.name="Returning tread";
+    m.isPickable = false; m.setEnabled(false); return m;
   })();
   let looped = false, doorK = 0, t0 = -1, snowWas = true;
   const entered = (t) => { if (t0 < 0) t0 = t; return t - t0 > 1.2; };          // nothing answers you for the first second
@@ -481,12 +364,68 @@ BETH_ROOM(0, function (K) {
   // benches
   const benches = [15.5, 18.5, 21.5, 24.5, 27.5];
   benches.forEach((z) => [-3.6, 3.6].forEach((x) => { K.box("pew", 4.4, 0.1, 0.55, x, 0.5, z); K.box("pew", 0.12, 0.45, 0.5, x - 1.9, 0.225, z); K.box("pew", 0.12, 0.45, 0.5, x + 1.9, 0.225, z); }));
+
+  // Cast the rib shadows onto the long side walls. All other faces sample
+  // the white border. UVs stay independent of the concrete's repeating grain.
+  function wallLight(wall) {
+    const p=wall.getVerticesData("position"),n=wall.getVerticesData("normal"),uv=[];
+    for(let i=0;i<p.length;i+=3){
+      if(Math.abs(n[i])>.9 && Math.abs(p[i])>=5.95 && p[i+2]>=10)
+        uv.push(.04+.92*(p[i+2]-10)/36,.04+.92*p[i+1]/16);
+      else uv.push(.008,.008);
+    }
+    wall.setVerticesData("uv2",uv);
+    const c=TEX.canvas(512,256),g=c.getContext("2d"),img=g.createImageData(512,256);
+    const sat=t=>Math.min(1,Math.max(0,t)), rng=TEX.rng(885);
+    for(let i=0;i<512;i++){
+      const z=10+(i/512-.04)*36/.92, damp=rng()*.14;
+      for(let j=0;j<256;j++){
+        const y=(1-j/256-.04)*16/.92, o=(j*512+i)*4;
+        const rib=Math.abs(((z-11.95+.29*(y-6))%6+6)%6-3);
+        const shadow=sat((1.06-rib)*6)*sat((y+1)/4);
+        const base=sat(1-y/1.55), eave=sat(1-Math.abs(y-6)/2.6);
+        const k=i<8?1:(1-.38*shadow)*(1-.35*eave)*(1-(.55+damp)*base)
+          *(1-damp*sat(1-Math.abs(y-6)/4))*(.64+.36*sat((z-10)/3)*sat((44-z)/4));
+        img.data.set([255*k,255*k,255*Math.pow(k,.84),255],o);
+      }
+    }
+    g.putImageData(img,0,0);
+    inner.lightmapTexture=K.dyn(c,true);inner.lightmapTexture.coordinatesIndex=1;
+    inner.useLightmapAsShadowmap=true;
+  }
+  // One static lightmap for the nave paving. The second UV set is in world
+  // metres so that both the procedural floor and its Blender override line up.
+  function rake(floor) {
+    const p = floor.getVerticesData("position"), uv = [];
+    for (let i=0; i<p.length; i+=3) uv.push((p[i]+8)/16, (p[i+2]-10)/36);
+    floor.setVerticesData("uv2",uv);
+    const c=TEX.canvas(256,512), g=c.getContext("2d"), img=g.createImageData(256,512);
+    const rng=TEX.rng(922), clamp=x=>Math.max(0,Math.min(1,x));
+    for(let j=0; j<512; j++) for(let i=0; i<256; i++){
+      const x=(i+.5)/16-8, z=46-(j+.5)*36/512, a=Math.abs(x);
+      const dz=z-(15.5+3*Math.min(4,Math.max(0,Math.round((z-15.5)/3))));
+      const seat=clamp((2.56-Math.abs(a-3.6))*3)*clamp((.86-Math.abs(dz-.09))*1.6);
+      const foot=clamp(1.45-5*Math.hypot(Math.abs(a-3.6)-1.9,dz*.6));
+      // Project the left clerestory's reveals down the shaft vector.
+      const slot=(z-10.8-13.2*.22+6)%6;
+      const slit=clamp((.57-Math.abs(x-1.72))*6)*clamp(Math.min(slot,5.2-slot)*6);
+      const door=clamp((1.16-a)*7)*clamp((16-z)*.31);
+      const k=(.62+.37*slit+.25*door+.05*rng())*(1-.49*seat)*(1-.72*foot)*clamp((7.3-a)*.6);
+      const o=4*(j*256+i);
+      img.data.set([246*k,251*k,255*k,255],o);
+    }
+    g.putImageData(img,0,0);
+    const map=K.dyn(c,true); map.coordinatesIndex=1;
+    paving.lightmapTexture=map; paving.useLightmapAsShadowmap=true;
+    paving.diffuseColor.scaleInPlace(1.69);
+    paving.specularColor.scaleInPlace(1.67);
+  }
   // LIGHT through the clerestory: the sun is on the left side of the church, so the slit there lets six shafts in,
   // one between each pair of piers, down across the nave onto the benches and the floor right of the aisle. Dust
   // turns in them. (K.shaft, K.motes in world.js. Strength `k`: raise it for more, 0.2 is already a lot.)
   const naveShafts = [[10.8, 16], [16.8, 22], [22.8, 28], [28.8, 34], [34.8, 40], [40.8, 45]].map(([z0, z1], i) => K.shaft({
     name: "naveShaft", p: new V3(-6.2, 13.2, (z0 + z1) / 2), u: new V3(0, 0, (z1 - z0) / 2 - 0.15), v: new V3(0, 0.55, 0),
-    d: new V3(0.6, -1, 0.22).normalize().scale(15.5), spread: 1.25, k: 0.16 }));
+    d: new V3(0.6, -1, 0.22).normalize().scale(15.5), spread: 1.15, k: 0.115 }));
   K.motes(naveShafts, 170);
 
   // THE ONE IN THE BACK PEW. Nobody is in the church. Walk most of the way to the altar (past z 31) and, while you are
@@ -566,7 +505,13 @@ BETH_ROOM(0, function (K) {
   const low = K.W(-45, 45, -45, SZ0, LOW);
   K.W(-SX + 0.2, SX - 0.2, SZ0, SZ1, LOW, 0, "z"); K.W(-45, -SX - 0.8, SZ0 + 0.4, SZ1, 0); K.W(SX + 0.8, 45, SZ0 + 0.4, SZ1, 0);
   const fore = K.W(-45, 45, SZ1, 9.0, 0);
-  [[-3.4, -2.0, 3.3, 9], [2.0, 3.4, 3.3, 9], [-6.6, -5.6, 6.3, 9], [5.6, 6.6, 6.3, 9], [13.2, 19.3, 3.7, 8.3], [-26.3, -13.2, 1.7, 3.5], [-2.3, -1.35, 6.9, 9], [1.35, 2.3, 6.9, 9], [-13.2, -7.4, 5.8, 9], [7.4, 13.2, 5.8, 9]].forEach(([x0, x1, z0, z1]) => K.hole(fore, { x0, x1, z0, z1 }));
+  // Retain the whole centreline and both paths around the belfry.
+  for(const s of [-1,1]){
+    const block=(a,b,z)=>K.hole(fore,{x0:s<0?-b:a,x1:s<0?-a:b,z0:z,z1:9.1});
+    block(.97,3,6.05);block(2.69,4.35,3.33);block(4,10.8,3.86);block(10.5,12.25,3.33);
+  }
+  for(const [x0,x1,z0] of [[14.54,17.97,5.29],[18.36,20.42,5.29],[-32.3,-12,8.78],[-32.1,-30.7,6.6],[-26.1,-24.7,6.6],[-20.1,-18.7,6.6],[-14.1,-12.7,6.6]])
+   K.hole(fore,{x0,x1,z0,z1:9.1});
   posts.forEach(([x, z]) => K.hole(low, { x0: x - 0.4, x1: x + 0.4, z0: z - 0.4, z1: z + 0.4 }));
   K.W(-0.95, 0.95, 8.8, 11.4, 0);
   const nave = K.W(-6.6, 6.6, 11.2, 33, 0);
@@ -588,7 +533,7 @@ BETH_ROOM(0, function (K) {
   // Outside the view is scripted by where you stand (it must be first in this list). Level for the first few steps;
   // then it lifts to the cross; it comes back down, slowly, well before the stair, and stays level up the steps,
   // across the porch and through the door. Nothing else may tip it out here.
-  K.look({ when: (x, y, z) => y > -4 && z < 11.6, p: (x, y, z) => { const sm = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); }; return -0.36 * sm(-27, -21.5, z) * (1 - sm(-16, -8, z)); } });
+  K.look({ when: (x, y, z) => y > -4 && z < 11.6, p: (x, y, z) => { const sm = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); }; return -(.205 + .135 * sm(-27, -21.5, z)) * (1 - sm(-16, -8, z)); } });
   // (v16: the glance up at the inner cross as you reached the door is gone. The view stays level from the top of the
   // steps until you are inside; the lens does the work there instead: see K.lens below.)
   K.look({ x: 0, y: -1.3, z: 40.2, r: 10, arc: 2.3, when: (x, y, z) => open && y > 1.3 && z > 33.4 });            // the stair head, from anywhere on the dais once the floor is open: the view tips down into it as you come round the altar
@@ -668,7 +613,7 @@ BETH_ROOM(0, function (K) {
     for (let i = 0; i < 22; i++) {
       const b = mesh.CreatePlane("bird", { width: 0.9, height: 0.25 }, scene);
       b.billboardMode = BABYLON.Mesh.BILLBOARDMODE_ALL; b.material = birdM; b.isPickable = false;
-      b.position.set(15.2 + (D() - 0.5) * 5, 36 + D() * 3, 6 + (D() - 0.5) * 5);
+      b.position.set(16.2 + (D() - 0.5) * 3, 34 + D() * 3, 6 + (D() - 0.5) * 5);
       birds.push({ b, v: new V3((D() - 0.5) * 10, 3 + D() * 5, (D() - 0.7) * 10), ph: D() * 6, t: 0 });
     }
   }
@@ -680,7 +625,7 @@ BETH_ROOM(0, function (K) {
 
   let crossL = null, padL = null, topL = null, acc = 0, termK = 0, termT = -1;
   return {
-    spawn: { x: 0.5, y: LOW, z: -31, a: 0 },
+    spawn: { x: 0.5, y: LOW, z: -31, a: 0, pitch: -.205 },
     kinds: {
       pad: () => ({ panel: "terminal" }),
       lid: () => (open ? null : { sfx: "thump", line: S.locked && S.locked[0] }),
@@ -688,7 +633,9 @@ BETH_ROOM(0, function (K) {
     empty: (ctx) => (ctx.eye.z < 9 ? (flock(), { sfx: "wings" }) : null),
     panels: { terminal },
     lights(merged) {
-      const out = [merged.church, merged.plaza, merged.far, merged.farWin, merged.wires, ...doorLeaves, ...spans.map((q) => q.m)].filter(Boolean);
+      if(merged.nave) wallLight(merged.nave);
+      if(merged.naveFloor) rake(merged.naveFloor);
+      const out = [merged.church, merged.plaza, ...doorLeaves].filter(Boolean);
       const inn = [merged.nave, merged.naveFloor, merged.pew, merged.stair, merged.organ, altar, sitter, ...termParts, ...leaves].filter(Boolean);
       // outside: dim blue from the sky, a cold rim from the glow behind, a breath of fill so the front has form
       K.hemi("cOut", new C3(0.76, 0.85, 0.85), new C3(0.41, 0.48, 0.51), 1.0, out);
@@ -723,7 +670,7 @@ BETH_ROOM(0, function (K) {
       if (ctx.room !== 0) return;
       // the approach lamps: on when you are within reach of them, out again once you are well past
       const outside = ez < 9.6 && ctx.eye.y > -2;
-      if (outside || ez < 14) { windStep(t); moverStep(dt); }
+      
       lampRows.forEach((r) => {
         const want = outside && ez > r.z - 9.5 && ez < r.z + 13 && entered(t);
         if (want !== r.on) { r.on = want; r.ft = 0.5; K.sfx("relay"); }

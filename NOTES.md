@@ -348,3 +348,26 @@ with someone in it (you); writing on the hall blades; cables in the descent all 
 - SNOW, like FOG: outside the air is thick (x1.55) in both, so the nave is blown out white until you are in.
 - THE HALL is foggy from its door: the air changes from the reliquary's over z 37-46 (was 41-55, so it fogged up only
   once you were well in).
+
+## v41 (from a phone report: Firefox, Android)
+- THE RESET DID NOT HAPPEN: the menu's placeholder links (url "#") put a "#" on the address; after that
+  location.replace(same address) was a jump within the page, not a load, so nothing reset and the sound (faded out
+  for good at the end) stayed gone. Now the address is rewritten without the "#" (history.replaceState) and the page
+  really reloads (location.reload; location.href as a fallback after 4 s). Placeholder links ("#" or empty) render as
+  plain text until they have a real address. Tested: sound on, "#" in the address, the whole ending: reloaded clean.
+- SOUND DROPS (audio.js): every noise burst used to fill a new buffer sample by sample on the main thread (up to 7 s
+  of samples per sound), and in the collapse dozens of long sounds stacked. Now: one shared 2 s noise buffer,
+  looped and stopped; at most 9 sounds at once on a phone (16 elsewhere); each sound kept from piling on itself
+  (low every 0.7 s at most, crash 0.25, stone 0.18 ...); the effects go through a limiter; the audio buffer is the
+  larger "playback" size on phones and the reverb 2.5 s (was 5).
+- The warm-up (main.js) now shows world.warm meshes while it draws, so the shaders of things hidden until later are
+  ready; her binary fire is in it (the 77 ms hitch at the ring).
+
+## v42
+- START MENU: ENTER is a bar of its own under the menu (the sheet stops above it), not laid over the end of the
+  content; on a wide screen a panel of its own on the right.
+- TIGHTER STICK (main.js setJoy, walkStep): a longer throw (46 px, was 34); a dead zone (12 % forward, 18 % turn);
+  pushing mostly forward (sideways under 40 % of forward, ~22 deg) walks dead straight, so thumb drift no longer
+  steers you and you no longer weave correcting it; turning on a softer curve (^1.9, was ^1.3): small movements turn
+  gently; letting the stick back stops the turn promptly (eases out at 14/s, was 9). Checked: forward with 25 %
+  drift = no turn; a clear push to the side still turns.

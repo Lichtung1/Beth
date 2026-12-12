@@ -49,7 +49,7 @@
   // `haze` < 1 keeps far shapes a little darker than the sky. Rooms without `sky` get plain fog.
   const ROOMS = [
     // outside: snow, flat pale daylight. inside: the nave keeps its own dark air (used when you are through the door)
-    { label: "01 · CHAPEL",       fog: [0.585, 0.655, 0.64, 0.017], sky: { top: [0.485, 0.555, 0.55], glow: [0.78, 0.86, 0.835], dir: [0, 1], fall: 3, haze: 0.92 }, inside: { fog: [0.585, 0.655, 0.64, 0.004] } },   // the slightest green in the air
+    { label: "01 · CHAPEL",       fog: [0.66, 0.695, 0.74, 0.016], sky: { top: [0.52, 0.56, 0.62], glow: [0.37, 0.39, 0.41], dir: [0, 1], fall: 3.6, haze: 0.89 }, inside: { fog: [0.585, 0.655, 0.64, 0.004] } },   // the slightest green in the air
     { label: "02 · THE DESCENT", fog: [0.055, 0.07, 0.115, 0.028] },
     { label: "03 · RELIQUARY", fog: [0.05, 0.068, 0.1, 0.02] },
     { label: "04 · HALL",      fog: [0.62, 0.64, 0.68, 0.017], pace: 1.7, redFog: [0.6, 0.47, 0.48] },   // pace: you walk this much faster here (a long room); redFog: the air once the red has opened
@@ -94,29 +94,44 @@
   // that way upsets the PS1 sky (ps1.js) and the sky goes black. The frame loop puts the camera back where you are.
   async function warmUp(progress) {
     const cam = scene.activeCamera, sp = (world.spawns || []).filter(Boolean), total = sp.length * 4; let n = 0;
+    // v41: things that are hidden until later (world.warm: [material, mesh]) are shown for these frames, so their
+    // shaders are ready too (her binary fire was compiled the moment she broke: a 77 ms hitch on a phone)
+    const later = (world.warm || []).map(([, m]) => m).filter((m) => m && !m.isEnabled()); later.forEach((m) => m.setEnabled(true));
     for (const p of sp) for (let k = 0; k < 4; k++) {
       cam.position.set(p.x, p.y + EYE, p.z); cam.rotation.set(0.12, (p.a || 0) + k * Math.PI / 2, 0);
       try { scene.render(); } catch (e) {}
       progress(++n / total); await new Promise((r) => setTimeout(r, 0));
     }
+    later.forEach((m) => m.setEnabled(false));
   }
-  Promise.race([Promise.all([document.fonts.load('18px "Jacquarda Bastarda 9"'), document.fonts.load('10px "Tiny5"'), document.fonts.load('300 40px "Cormorant Garamond"'), document.fonts.load('12px "IBM Plex Mono"')]), new Promise((r) => setTimeout(r, 2000))]).then(async () => {
-    const B = window.BOOT || { set() {}, done() {} };
-    B.set(0.83, "building");
+  async function start() {
+    const B = window.BOOT;
+    B.set(0.82, "starting");
+    try {
+      if (document.fonts && document.fonts.load) await Promise.race([
+        Promise.all([document.fonts.load('18px "Jacquarda Bastarda 9"'), document.fonts.load('10px "Tiny5"'), document.fonts.load('300 40px "Cormorant Garamond"'), document.fonts.load('12px "IBM Plex Mono"')]),
+        new Promise(resolve => setTimeout(resolve, 2000))
+      ]);
+    } catch (e) { console.warn("Using fallback fonts", e); }
+    B.set(0.83, "loading models");
     let kit = null;
     if (!params.has("nokit") && window.loadKit) { try { kit = await window.loadKit(scene); } catch (e) { console.warn(e); } }
+    B.set(0.87, "building rooms");
     world = window.buildWorld(scene, S, { exportMode: params.has("export"), mobile, kit, solved, onSolve, say: (l) => say(l, 3.5), onSecret: () => openSecret() });
     placeAt(startRoom);
     setupDust(); setupBreath(); buildIndex(); applyRender(cfg.render);
     B.set(0.9, "preparing");
     try { if (!params.has("nowarm")) await warmUp((k) => B.set(0.9 + 0.1 * k, "preparing")); } catch (e) { console.warn("warm-up skipped", e); }      // never let it keep the door shut
+    B.set(0.99, "first frame");
+    frame();
     engine.runRenderLoop(frame);
-    B.set(1); B.done();
     booted = true; $("#go").hidden = false;
     if (world.setNight) say(S.lines && S.lines.night, 4);
     let again = false; try { again = sessionStorage.getItem("beth.again") === "1"; sessionStorage.removeItem("beth.again"); } catch (e) {}
+    B.done();
     if (params.get("skip")) enter(false); else if (!again) openIntro();          // straight after the reset: just the title's enter
-  });
+  }
+  Promise.resolve().then(start).catch(window.BOOT.fail);
   function placeAt(i) {
     const s = world.spawns[i]; P.x = s.x; P.y = s.y; P.z = s.z; P.a = s.a; P.pitch = s.pitch || 0;
     room = i; lastPassage = world.passageAt(P.x, P.z, P.y); slopeY = slopeD = 0;
@@ -170,7 +185,7 @@
   // and goes home when you let go. Which corner is an option (MENU > OPTIONS; body.stick-l / .stick-r).
   const joyEl = $("#joy"), pad = joyEl.querySelector(".pad"), stick = $("#stick");
   function setJoy(x, y) {
-    const r = 34, d = Math.hypot(x, y), k = d > r ? r / d : 1;
+    const r = 46, d = Math.hypot(x, y), k = d > r ? r / d : 1;      // v42: a longer throw (was 34 px): finer control
     joy.x = x * k / r; joy.y = y * k / r;
     stick.style.transform = `translate(${Math.round(x * k)}px, ${Math.round(y * k)}px)`;
   }
@@ -255,7 +270,14 @@
   const calm = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);   // no leaning, flipping or negative flashes
   function walkStep(dt) {
     let f = 0, turn = 0;
-    if (joy.id !== null) { f = -Math.sign(joy.y) * Math.pow(Math.abs(joy.y), MOVE.curve); turn = Math.sign(joy.x) * Math.pow(Math.abs(joy.x), MOVE.curve); }
+    // v42 TIGHTER STICK: a dead zone in the middle; turning only once the thumb is clearly off to the side (pushing
+    // mostly forward, within ~22 degrees, walks dead straight: the drift of a thumb no longer steers you, so you don't
+    // weave correcting it); and a softer curve, so small movements turn gently and only a full push turns fast.
+    if (joy.id !== null) {
+      const shape = (v, dz, c) => { const a = Math.abs(v); return a < dz ? 0 : Math.sign(v) * Math.pow((a - dz) / (1 - dz), c); };
+      f = -shape(joy.y, 0.12, MOVE.curve);
+      turn = Math.abs(joy.x) < Math.abs(joy.y) * 0.4 ? 0 : shape(joy.x, 0.18, 1.9);
+    }
     if (keys.has("w") || keys.has("arrowup")) f = 1;
     if (keys.has("s") || keys.has("arrowdown")) f = -0.7;
     if (keys.has("a") || keys.has("arrowleft")) turn = -1;
@@ -263,7 +285,7 @@
     // momentum: ease into a walk and out of it, and into turns
     const tv = f * MOVE.walk * pace, acc = Math.abs(tv) > Math.abs(gait.v) ? 7 : 10;
     gait.v += Math.max(-acc * dt, Math.min(acc * dt, tv - gait.v));
-    gait.turn += (turn - gait.turn) * Math.min(1, dt * 9);
+    gait.turn += (turn - gait.turn) * Math.min(1, dt * (joy.id !== null && Math.abs(turn) < Math.abs(gait.turn) ? 14 : 8));      // v42: stops turning promptly when you let the stick back
     P.a += gait.turn * MOVE.turn * dt;
     if (Math.abs(gait.v) < 0.02) { gait.v = 0; return; }
     const sp = gait.v * dt, dx = Math.sin(P.a) * sp, dz = Math.cos(P.a) * sp;
@@ -452,7 +474,7 @@
       if (i === solved + 1) return `<li class="skip"><button type="button" data-skip="${i}">${esc((S.skip && S.skip[i - 1]) || "go round")}</button><span>${esc(n.label)}</span></li>`;
       return `<li class="far"><span>— — —</span></li>`;
     }).join("");
-    const link = (l) => `<a href="${esc(l.url)}"${/^(mailto:|#)/.test(l.url) ? "" : ' target="_blank" rel="noopener"'}>${esc(l.label)}</a>`;
+    const link = (l) => (!l.url || l.url === "#" ? `<a class="tbc">${esc(l.label)}</a>` : `<a href="${esc(l.url)}"${/^(mailto:|#)/.test(l.url) ? "" : ' target="_blank" rel="noopener"'}>${esc(l.label)}</a>`);      // v41: a placeholder ("#") is not a link yet
     const band = `
       ${r ? `<a class="rel" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)} <small>${esc(r.note || "")}</small></a>` : ""}
       ${A.text && A.text.length ? `<h2>About</h2><div class="about">${A.text.map((p) => `<p>${esc(p)}</p>`).join("")}</div>` : ""}
@@ -531,8 +553,11 @@
     if (cut) {
       cut = null; store.set(0);
       try { localStorage.setItem("beth.been", "1"); sessionStorage.setItem("beth.again", "1"); } catch (e) {}
-      const u = new URL(location.href); ["room", "node", "open", "skip"].forEach((k) => u.searchParams.delete(k));
-      setTimeout(() => location.replace(u.toString()), 300);
+      const u = new URL(location.href); ["room", "node", "open", "skip"].forEach((k) => u.searchParams.delete(k)); u.hash = "";
+      // v41: replace the address (dropping any "#", e.g. from a placeholder link in the menu, which turned
+      // location.replace into a jump within the page: nothing reset and the sound stayed gone), then really reload
+      setTimeout(() => { try { history.replaceState(null, "", u.toString()); } catch (e) {} location.reload(); }, 300);
+      setTimeout(() => { location.href = u.toString(); }, 4000);           // if a reload was somehow refused
     }
   }
   $("#secret-close").addEventListener("click", closeSecret);
@@ -759,7 +784,7 @@
     } else camera.fov = baseFov;
     // the lens: each place has its own focal length (world.js K.lens), eased over a second or two, so the picture
     // tightens in a doorway or a tunnel, opens when a room opens, and draws in on her
-    { const want = cut || glide ? 1 : world.lensAt(P.x, P.y + EYE, P.z) * (world.fx.lens || 1); lensK += (want - lensK) * Math.min(1, dt * 0.9); if (!st.focus) camera.fov *= lensK; }
+    { const approach = room === 0 && innerHeight > innerWidth ? 1 + .18 * Math.min(1, Math.max(0, (-P.z - 5) / 13)) : 1; const want = cut || glide ? 1 : approach * world.lensAt(P.x, P.y + EYE, P.z) * (world.fx.lens || 1); lensK += (want - lensK) * Math.min(1, dt * 0.9); if (!st.focus) camera.fov *= lensK; }
     camera.setTarget(camera.position.add(dir.normalize().scale(10)));
     // the warp (a room asks for it: world.fx.warp): the lens widens, so what you walk toward falls away from you and the
     // room draws out long, and the horizon leans slowly from side to side. It lets go at once when the room drops it.
@@ -778,7 +803,7 @@
     }
     const nightBoost = world.setNight && room === 3 ? 1.25 : 1, fk = Math.min(1, dt * 1.6);
     for (let i = 0; i < 4; i++) fog[i] += (F[i] - fog[i]) * fk;
-    scene.fogColor.set(fog[0], fog[1], fog[2]); world.fx.snow = cfg.weather === "snow"; world.fx.her = cfg.her; fogK += ((ENV === ROOMS[0] ? 1.55 : 1) - fogK) * fk;      // v40: snow too (was fog only): thick outside, so the nave is blown out until you are in
+    scene.fogColor.set(fog[0], fog[1], fog[2]); world.fx.snow = cfg.weather === "snow"; world.fx.her = cfg.her; fogK += ((ENV === ROOMS[0] ? 1.04 : 1) - fogK) * fk;      // v40: snow too (was fog only): thick outside, so the nave is blown out until you are in
     scene.fogDensity = fog[3] * nightBoost * fogK;
     scene.clearColor.set(fog[0], fog[1], fog[2], 1);
     const SK = skyOf(ENV), ps = PS1.sky;

@@ -1,7 +1,14 @@
 /* Sound: a generated drone for the space (no files needed), and a simple
    player for real tracks once their files are added in content.js. */
 (function () {
-  let ctx, master, filter, droneOn = false, built = false, sigG = null, sigHum = null, gone = false;      // gone: faded out for good (the end), nothing more until the page reloads
+  let ctx, master, filter, droneOn = false, built = false, sigG = null, sigHum = null, gone = false;
+  // v41: phones dropped out under load. One shared noise buffer (no new buffers filled sample by sample per sound),
+  // a cap on voices and on repeats of the same sound, a limiter on the effects bus, a bigger audio buffer and a
+  // shorter reverb on phones.
+  const PHONE = matchMedia("(pointer: coarse)").matches || Math.min(innerWidth, innerHeight) < 600;
+  let noiseBuf = null, bus = null, voices = 0;
+  const lastAt = {}, MAXV = PHONE ? 9 : 16;
+  const HEAVY = { drip: .38, low: 0.7, crash: 0.25, stone: 0.18, splash: 0.15, drain: 2, organ: 2, organFar: 2, surge: 0.3, power: 0.4, fall: 0.25, static: 0.08, thump: 0.2 };      // gone: faded out for good (the end), nothing more until the page reloads
   const player = new Audio();
   player.preload = "none";
 
@@ -16,11 +23,14 @@
 
   function build() {
     if (built) return;
-    built = true;
-    ctx = new (window.AudioContext || window.webkitAudioContext)();
+
+    const AC = window.AudioContext || window.webkitAudioContext;
+    try { ctx = new AC({ latencyHint: PHONE ? "playback" : "interactive" }); } catch (e) { ctx = new AC(); }
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate); { const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+    bus = ctx.createDynamicsCompressor(); bus.threshold.value = -14; bus.knee.value = 10; bus.ratio.value = 8; bus.attack.value = 0.003; bus.release.value = 0.25; bus.connect(ctx.destination);
     master = ctx.createGain(); master.gain.value = 0;
     filter = ctx.createBiquadFilter(); filter.type = "lowpass"; filter.frequency.value = 380; filter.Q.value = 3;
-    const verb = ctx.createConvolver(); verb.buffer = impulse(ctx, 5);
+    const verb = ctx.createConvolver(); verb.buffer = impulse(ctx, PHONE ? 2.5 : 5);
     const wet = ctx.createGain(); wet.gain.value = 0.7;
     const dry = ctx.createGain(); dry.gain.value = 0.5;
     filter.connect(dry); filter.connect(verb); verb.connect(wet);
@@ -51,13 +61,26 @@
     const sweep = ctx.createOscillator(), sg = ctx.createGain();
     sweep.frequency.value = 0.02; sg.gain.value = 160;
     sweep.connect(sg); sg.connect(filter.frequency); sweep.start();
+    built = true;
   }
 
   window.SOUND = {
     get on() { return droneOn; },
     setDrone(on) {
-      build();
-      if (ctx.state === "suspended") ctx.resume();
+      try {
+        build();
+        if (ctx.state === "suspended") ctx.resume().catch(e => {
+          droneOn = false;
+          console.warn("Audio resume failed", e);
+          const button = document.getElementById("sound");
+          if (button) button.textContent = "SOUND OFF";
+        });
+      } catch (e) {
+        droneOn = false;
+        if (ctx && !built) { ctx.close().catch(() => {}); ctx = null; }
+        console.warn("Continuing without audio", e);
+        return;
+      }
       droneOn = on;
       const target = on && player.paused ? 0.22 : 0;
       master.gain.cancelScheduledValues(ctx.currentTime);
@@ -93,12 +116,15 @@
       [master, sigG, sigHum].forEach((g) => { if (g) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, tc); } });
       if (!player.paused) player.pause();
     },
-    sfx(name) {
+    sfx(name, distance = 0) {
       if (!droneOn || gone) return;
-      build(); const t0 = ctx.currentTime, out = ctx.createGain(); out.connect(ctx.destination);
+      build(); const now = ctx.currentTime, gap = HEAVY[name] || 0.05;
+      if (now - (lastAt[name] || -9) < gap || voices >= MAXV) return;          // v41: not the same sound on top of itself, and never too many at once
+      lastAt[name] = now; voices++; setTimeout(() => voices--, 1500);
+      const t0 = now, out = ctx.createGain(); out.connect(bus);
       const env = (g, a, d, peak) => { g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(peak, t0 + a); g.gain.exponentialRampToValueAtTime(0.0001, t0 + a + d); };
       const osc = (type, f, f2, a, d, peak) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + a + d); env(g, a, d, peak); o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + a + d + 0.05); };
-      const noise = (a, d, peak, type, freq, q) => { const n = ctx.createBufferSource(), b = ctx.createBuffer(1, ctx.sampleRate * (a + d + 0.1), ctx.sampleRate), c = b.getChannelData(0); for (let i = 0; i < c.length; i++) c[i] = Math.random() * 2 - 1; n.buffer = b; const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q || 0.7; const g = ctx.createGain(); env(g, a, d, peak); n.connect(f); f.connect(g); g.connect(out); n.start(t0); };
+      const noise = (a, d, peak, type, freq, q) => { const n = ctx.createBufferSource(); n.buffer = noiseBuf; n.loop = true; const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q || 0.7; const g = ctx.createGain(); env(g, a, d, peak); n.connect(f); f.connect(g); g.connect(out); n.start(t0, name === "drip" ? Math.random() * 1.8 : 0); n.stop(t0 + a + d + 0.1); };
       ({
         step:   () => noise(0.01, 0.5, 0.08, "lowpass", 300),
         stone:  () => { osc("sine", 70, 40, 0.02, 1.2, 0.35); noise(0.05, 1.0, 0.12, "lowpass", 220); },
@@ -108,7 +134,17 @@
         splash: () => { noise(0.02, 1.3, 0.2, "lowpass", 900); noise(0.05, 0.8, 0.1, "bandpass", 2600, 0.7); osc("sine", 70, 38, 0.01, 0.9, 0.25); },
         snap:   () => { noise(0.001, 0.09, 0.25, "highpass", 2200); osc("sawtooth", 620, 90, 0.002, 0.35, 0.08); },   // a cable parting
         click:  () => { osc("square", 1400, 0, 0.001, 0.03, 0.05); osc("sine", 120, 0, 0.001, 0.08, 0.12); },
-        drip:   () => osc("sine", 1300, 500, 0.002, 0.25, 0.12),
+        drip: () => {
+          // A small water strike in a concrete cistern. A diffuse tail carries
+          // farther than the first splash. Reuse the effects noise buffer.
+          const far = Math.min(1, Math.max(0, distance / 16));
+          const k = .84 + Math.random() * .32;
+          const direct = (1 - .84 * far) * (.78 + Math.random() * .22);
+          noise(.004, .094, .087 * direct, "bandpass", (2450 - far * 1100)*k, 1.1);
+          noise(.009, .22, .114 * direct, "bandpass", 740*k, 2.4);
+          noise(.048, .87, .066 * (1-.63*far), "bandpass", 462*k, 4);
+          noise(.115, 1.36, .059 * (1-.65*far), "lowpass", 282);
+        },
         static: () => noise(0.005, 0.35, 0.12, "highpass", 1500),
         match:  () => { noise(0.01, 0.2, 0.15, "bandpass", 2500, 1.5); osc("sine", 300, 200, 0.05, 0.6, 0.03); },
         surge:  () => { osc("sawtooth", 50, 60, 0.05, 1.3, 0.12); noise(0.02, 1.2, 0.08, "bandpass", 120, 3); },
@@ -116,6 +152,7 @@
         hum:    () => osc("sine", 110, 0, 0.05, 0.6, 0.06),
         organ:  () => { [[32.7, 0.5], [65.4, 0.2], [98.1, 0.06], [130.8, 0.05]].forEach(([f, p]) => { osc("sine", f, f * 0.995, 0.9, 6.5, p); osc("triangle", f * 1.004, 0, 1.2, 6, p * 0.35); }); noise(0.8, 5.5, 0.03, "bandpass", 240, 0.7); },   // the organ's one note: a low C, held
         organFar: () => { [[32.7, 0.14], [65.4, 0.05]].forEach(([f, p]) => osc("sine", f, f * 0.995, 1.5, 6, p)); noise(1, 5, 0.012, "lowpass", 160); },   // the same note, through the shut door
+        mill: () => { noise(.65,5,.13,"bandpass",178,2); osc("sine",40,43,.85,5,.112); osc("sine",82,84,1.15,4,.034); },
         low:    () => { osc("sine", 41, 31, 0.5, 4.2, 0.5); osc("sine", 82, 62, 0.8, 3.6, 0.1); noise(0.6, 3, 0.05, "lowpass", 120); },
         clank:  () => { osc("square", 180, 90, 0.002, 0.5, 0.05); osc("sine", 62, 40, 0.01, 1.4, 0.3); noise(0.005, 0.6, 0.1, "bandpass", 700, 2); },
         drain:  () => { noise(0.8, 6.5, 0.12, "lowpass", 260); osc("sine", 48, 36, 1, 6, 0.12); for (let i = 0; i < 9; i++) setTimeout(() => SOUND.sfx("drip"), 400 + Math.random() * 6000); },
