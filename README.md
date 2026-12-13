@@ -39,7 +39,7 @@ Double-click `index.html`. Everything is bundled and works offline. To put it on
   - OPTIONS: sound, the CRT overlay (scanlines and grain) on or off, stick on the left or right,
     picture AUTO / SHARP / FAST, outside SNOW / FOG (fog = nothing falling, thicker air, bare grey ground), her HOLOGRAM / STONE / WIREFRAME, dither pattern (FINE / COARSE / NOISE / FAT), dither amount (OFF to x4),
     colour depth (3 to 6 bit, or FULL). The defaults in `js/ps1.js` are `PS1.dither`, `ditherType`, `colorBits`.
-- Progress and options are remembered in the browser. `index.html?reset` forgets progress; `?open` unlocks every room.
+- Progress and options survive a hard refresh. Use **Menu → Rooms → Reset progress** or load `index.html?reset` once to clear puzzles and B-SIDE return effects while keeping your settings. `?open` unlocks every room.
 
 ## The four places
 1. **CHAPEL.** Snow, a concrete church on a podium. Inside, the hymn board rattles round to two numbers as you

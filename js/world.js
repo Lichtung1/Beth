@@ -466,6 +466,12 @@
     let solvedN = 0;
     K.solved = (i, line) => { if (i + 1 > solvedN) { solvedN = i + 1; if (opts.onSolve) opts.onSolve(i, line); } };
 
+    // One nearest-sampled atlas shared by the Hall and foundry castings.
+    const equipment = window.ASSETS?.textures?.equipment;
+    K.equipment = equipment ? new BABYLON.Texture(equipment, scene, true, true, BABYLON.Texture.NEAREST_SAMPLINGMODE)
+      : K.dyn(window.bethEquipmentAtlas(), false);
+    K.equipment.wrapU = K.equipment.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;
+
     // ---------------- build the rooms ----------------
     const rooms = builders.map((b) => b(K));
     const foundryStep = opts.exportMode ? null : window.installFoundry(K);
@@ -484,7 +490,7 @@
     // painted light and dirt (white if it has none). Objects whose names start with "_" are guides and are ignored.
     if (K.kit && !opts.exportMode) {
       const over = {}; Object.keys(K.kit).forEach((f) => { if (f.indexOf("w_") === 0) Object.assign(over, K.kit[f]); });
-      Object.keys(mergedParts).forEach((k) => { if (over[k] && !["church","plaza","pew","stacks","cablesR3","descent"].includes(k)) fromBlender(mergedParts[k], over[k], k); });
+      Object.keys(mergedParts).forEach((k) => { if (over[k] && !["church","plaza","pew","stacks","cablesR3","descent","mass"].includes(k)) fromBlender(mergedParts[k], over[k], k); });
     }
     function fromBlender(dst, src, k) {
       const P = src.getVerticesData("position"), Nn = src.getVerticesData("normal"), C = src.getVerticesData("color"), I = src.getIndices(); if (!P || !I || !I.length) return;

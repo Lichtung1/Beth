@@ -218,6 +218,57 @@
       const x = 16 + Math.floor(r() * 4) * 32, y = Math.floor(r() * bands) * bh + bh / 2 + 2, len = 6 + Math.floor(r() * 16);
       for (let d = 0; d < len; d++) { g.fillStyle = `rgba(112,54,26,${0.6 * (1 - d / len)})`; g.fillRect(x + (d > len / 2 && r() < 0.3 ? 1 : 0), (y + d) % size, 1, 1); }
     }
+    if (o.shuttering) {
+      // Timber impressions run between the vertical pour joints. Lime
+      // collects below isolated ties rather than across the entire face.
+      for (let x=0;x<size;x+=64) for(let y=0;y<size;y+=8) {
+        g.fillStyle="rgba(27,23,19,.27)"; g.fillRect(x,y,64,1);
+        g.fillStyle="rgba(224,219,201,.13)"; g.fillRect(x,y+1,64,1);
+        for(let j=0;j<4;j++) {
+          g.fillStyle=r()<.5?"rgba(58,48,37,.15)":"rgba(212,205,181,.09)";
+          g.fillRect(x+(r()*32|0),y+2+(r()*6|0),5+(r()*26|0),1);
+        }
+      }
+      for (let j=0;j<5;j++) {
+        const x=16+32*(r()*4|0), y=bh*(r()*bands|0)+bh/2;
+        for(let k=0;k<6;k++) {
+          g.fillStyle="rgba(204,198,177,.17)";
+          g.fillRect(x-2+k,y+3,1,2+(r()*22|0));
+        }
+        g.fillStyle="#262425"; g.fillRect(x,y,2,2);
+      }
+    }
+    return c;
+  }
+
+  // Eight 32-pixel strips. Foot traffic polishes the lip and exposes pale
+  // aggregate. Dirt accumulates against the cheek walls and at the riser.
+  function treads() {
+    const c = canvas(256,256), g = c.getContext("2d"), r = rng(148);
+    const image = g.createImageData(256,256), pixels = image.data;
+    const mottling = fbm(256,r,6,4), grit = noise(256,90,110,r);
+    for (let y=0;y<256;y++) for (let x=0;x<256;x++) {
+      const i=y*256+x, v=y%32, edge=Math.min(x,255-x);
+      const wear = Math.max(0,1-Math.abs(x-128)/112);
+      const chip = grit[i]>.69 && r()<.55;
+      let k=105+(mottling[i]-.5)*60+(grit[i]-.5)*30+(r()-.5)*16;
+      if (v<20) {
+        k += wear*16 - Math.max(0,6-v)*7;
+        if (v>=17) k += chip ? -28 : 18+wear*32;
+      } else {
+        k *= v<23 ? .48 : .81;
+        if (v>28) k -= 16;
+      }
+      k *= .54+.46*Math.min(1,edge/24);
+      if (chip) k += r()<.55 ? -32 : 26;
+      pixels.set([k*1.03,k,k*.96,255],4*i);
+    }
+    g.putImageData(image,0,0);
+    for (let j=0;j<85;j++) {
+      const x=44+r()*156,y=32*(r()*8|0)+6+r()*11;
+      g.fillStyle="rgba(43,39,33,.28)";
+      g.fillRect(x,y,2+r()*7,1);
+    }
     return c;
   }
 
@@ -333,5 +384,5 @@
     return c;
   }
 
-  window.TEX = { rng, concrete, shaft, dataStrip, dot, canvas, noise, fbm, ramp, RAMPS, wall, paving, halo, fine, grime, GRIME_MARKS };
+  window.TEX = { rng, concrete, shaft, dataStrip, dot, canvas, noise, fbm, ramp, RAMPS, wall, treads, paving, halo, fine, grime, GRIME_MARKS };
 })();

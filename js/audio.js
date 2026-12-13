@@ -6,6 +6,7 @@
   // a cap on voices and on repeats of the same sound, a limiter on the effects bus, a bigger audio buffer and a
   // shorter reverb on phones.
   const PHONE = matchMedia("(pointer: coarse)").matches || Math.min(innerWidth, innerHeight) < 600;
+  let millGain = null;
   let noiseBuf = null, bus = null, voices = 0;
   const lastAt = {}, MAXV = PHONE ? 9 : 16;
   const HEAVY = { drip: .38, low: 0.7, crash: 0.25, stone: 0.18, splash: 0.15, drain: 2, organ: 2, organFar: 2, surge: 0.3, power: 0.4, fall: 0.25, static: 0.08, thump: 0.2 };      // gone: faded out for good (the end), nothing more until the page reloads
@@ -35,6 +36,9 @@
     const dry = ctx.createGain(); dry.gain.value = 0.5;
     filter.connect(dry); filter.connect(verb); verb.connect(wet);
     dry.connect(master); wet.connect(master); master.connect(ctx.destination);
+    // Feed the existing 82 Hz drone and filtered tape noise into the same
+    // master as the ambience. No extra sources or repeated motor starts.
+    millGain = ctx.createGain(); millGain.gain.value = 0; millGain.connect(master);
     // a minor-ish cluster, slowly detuning against itself
     [[41.2, "sawtooth", 0.16], [41.5, "sawtooth", 0.15], [61.7, "triangle", 0.12], [82.4, "sine", 0.08], [98, "sine", 0.035]].forEach(([f, type, g]) => {
       const o = ctx.createOscillator(), gn = ctx.createGain();
@@ -43,6 +47,7 @@
       lfo.frequency.value = 0.03 + Math.random() * 0.07; lg.gain.value = g * 0.6;
       lfo.connect(lg); lg.connect(gn.gain); lfo.start();
       o.connect(gn); gn.connect(filter); o.start();
+      if (f === 82.4) gn.connect(millGain);
     });
     // tape hiss
     const nb = ctx.createBuffer(1, ctx.sampleRate * 3, ctx.sampleRate), nd = nb.getChannelData(0);
@@ -51,6 +56,9 @@
     const hf = ctx.createBiquadFilter(); hf.type = "bandpass"; hf.frequency.value = 4200; hf.Q.value = 0.5;
     const hg = ctx.createGain(); hg.gain.value = 0.05;
     hiss.connect(hf); hf.connect(hg); hg.connect(master); hiss.start();
+    const air = ctx.createBiquadFilter(); air.type = "bandpass";
+    air.frequency.value = 235; air.Q.value = 1.6;
+    hiss.connect(air); air.connect(millGain);
     // the signal: static and a mains hum, silent until a room asks for them (SOUND.setSignal)
     const sn = ctx.createBufferSource(); sn.buffer = nb; sn.loop = true; sn.playbackRate.value = 1.3;
     const sf = ctx.createBiquadFilter(); sf.type = "bandpass"; sf.frequency.value = 2600; sf.Q.value = 0.4;
@@ -86,6 +94,9 @@
       master.gain.cancelScheduledValues(ctx.currentTime);
       master.gain.setTargetAtTime(target, ctx.currentTime, 0.8);
       if (!on && sigG) { sigG.gain.setTargetAtTime(0, ctx.currentTime, 0.05); sigHum.gain.setTargetAtTime(0, ctx.currentTime, 0.05); }
+    },
+    setMill(strength) {
+      if (millGain && !gone) millGain.gain.setTargetAtTime(strength, ctx.currentTime, .24);
     },
     // static + hum, 0..1. Rises smoothly, cuts dead when it drops to 0.
     setSignal(k) {

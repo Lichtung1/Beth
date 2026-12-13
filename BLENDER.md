@@ -10,7 +10,7 @@ For the machine skins, paint textures/equipment.png at 512 × 256 pixels and run
 
 The upper left of the sheet contains the meter casing and patch panels. The lower left holds the horizontal cable skins. The lower right holds the wheel vents and rim. The code that draws this sheet is hardware() in js/foundry.js. The two Rotor objects turn about their local X axes. The stairwell shell with cutouts is in js/rooms/stairwell.js.
 
-The original world.blend is retained for the earlier work. Its church, far, farWin, wires, plaza, pew, descent, stacks and cablesR3 objects are superseded. Use foundry.blend for the new architecture, and js/rooms/church.js for the snow, stair, aperture light and matching collision shapes. Use js/rooms/stairwell.js for the live TV, rack lights and original service routes, js/rooms/reliquary.js for the monitor positions and mains wiring, and js/foundry.js for the bowed glass surface and moving assemblies. Keep new edits out of gameplay paths or update the corresponding room collision shapes.
+The original world.blend is retained for the earlier work. Its church, far, farWin, wires, plaza, pew, descent, mass, stacks and cablesR3 objects are superseded. Use foundry.blend for the new architecture, and js/rooms/church.js for the snow, stair, aperture light and matching collision shapes. Use js/rooms/stairwell.js for the live TV, rack lights and original service routes, js/rooms/reliquary.js for the monitor positions and mains wiring, and js/foundry.js for the bowed glass surface and moving assemblies. Keep new edits out of gameplay paths or update the corresponding room collision shapes.
 
 To regenerate the foundry source from code, back up handmade edits first. From the root run node tools/casts.js > casts.json then blender -b -P blender/build_casts.py. This overwrites blender/foundry.blend. Delete the temporary casts.json after generation.
 
@@ -24,6 +24,8 @@ To regenerate the foundry source from code, back up handmade edits first. From t
 2. Scripting tab > Open `blender/export_world.py` > Run Script. (Writes `models/w_chapel.glb` and the other three.)
 3. In a terminal, in the project folder: `python3 tools/embed_assets.py`
 4. Reload `index.html`.
+
+The v48 stair treads use the runtime-only `flight` mesh and `TEX.treads()`. Keep both `descent` and `mass` overrides disabled to preserve open fan bays and sloping parapets.
 
 ## The objects
 | collection | objects |

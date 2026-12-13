@@ -212,10 +212,38 @@ BETH_ROOM(3, function (K) {
   // Every TV in this room is the CRT from blender/kit.blend (crt_body + crt_glass, models/crt.glb), the same one as
   // the shrine's: change it there and they all change. Without the kit, a box with a plane on it.
   const kitCRT = K.kit && K.kit.crt && K.kit.crt.crt_body && K.kit.crt.crt_glass;
+  const enamel = K.mat("hallEnamel", { spec: new C3(.22,.24,.28), pow: 32 });
+  enamel.diffuseTexture = K.equipment;
+  // Project the Hall shells once. Keep the kit geometry shared by the shrine untouched.
+  const casing = kitCRT && K.kit.crt.crt_body.clone("hallCasing");
+  if (casing) {
+    casing.setEnabled(false);
+    casing.makeGeometryUnique();
+    const pos = casing.getVerticesData(BABYLON.VertexBuffer.PositionKind);
+    const normal = casing.getVerticesData(BABYLON.VertexBuffer.NormalKind);
+    const uv = [], clamp = n => Math.max(0, Math.min(1,n));
+    for (let i = 0; i < pos.length; i += 3) {
+      const x = pos[i], y = pos[i+1], z = pos[i+2];
+      const u = clamp(x / 1.22 + .5), v = clamp(.5 - y / .88);
+      let a, b;
+      if (Math.abs(normal[i]) > .7 && z > -.34) {
+        a = 260.5 + 39 * clamp((z + .32) / .79);
+        b = 148.5 + 59 * v;
+      } else if (z < -.4 && y < -.34) {
+        a = 120.5 + 127 * u;
+        b = .5 + 21 * clamp((-y - .34) / .10);
+      } else {
+        a = 120.5 + 127 * u;
+        b = .5 + 5 * v;
+      }
+      uv.push(a / 512, 1 - b / 256);
+    }
+    casing.setVerticesData(BABYLON.VertexBuffer.UVKind, uv);
+  }
   function mkScreen(x, y, z, ry, sc, mat) {
     let body, glass;
     if (kitCRT) {
-      body = K.kit.crt.crt_body.clone("hcrtBody"); glass = K.kit.crt.crt_glass.clone("hcrt");
+      body = casing.clone("hcrtBody"); glass = K.kit.crt.crt_glass.clone("hcrt");
       [body, glass].forEach((m) => { m.setEnabled(true); m.rotationQuaternion = null; m.isPickable = false; });
       body.position.set(x, y, z); body.rotation.y = ry; body.scaling.setAll(0.76 * sc);                    // the kit's is 1.22 m across; these are 0.92
       glass.parent = body; glass.position.set(0, 0, 0); glass.rotation.set(0, 0, 0); glass.scaling.setAll(1);
@@ -223,7 +251,7 @@ BETH_ROOM(3, function (K) {
       body = K.box(null, 0.92 * sc, 0.72 * sc, 0.8 * sc, x, y, z, ry); body.isPickable = false;
       glass = mesh.CreatePlane("hcrt", { width: 0.7 * sc, height: 0.52 * sc }, scene); glass.parent = body; glass.position.set(0, 0.02 * sc, -0.405 * sc); glass.isPickable = false;
     }
-    body.material = K.dark; glass.material = mat;
+    body.material = casing ? enamel : K.dark; glass.material = mat;
     crtMeshes.push(body, glass); return { body, glass };
   }
   for (let j = 0; j < 7; j++) [-1, 1].forEach((s) => {
@@ -356,9 +384,24 @@ BETH_ROOM(3, function (K) {
   const CROWNY = TOPY + 4.5;
   const bethCables = new BABYLON.TransformNode("bcab", scene); bethCables.position.set(0, CROWNY, BZ);
   const crownParts = [];
-  { const c = mesh.CreateCylinder("crown", { height: 1.3, diameter: 1.5, tessellation: 12 }, scene); c.material = K.dark; c.parent = bethCables; crownParts.push(c);
-    [0.55, -0.55].forEach((y) => { const r = mesh.CreateCylinder("crownR", { height: 0.18, diameter: 1.8, tessellation: 12 }, scene); r.material = massM; r.parent = bethCables; r.position.y = y; crownParts.push(r); });
-    const f = mesh.CreateCylinder("crownF", { height: 0.5, diameterTop: 1.1, diameterBottom: 0.5, tessellation: 12 }, scene); f.material = K.dark; f.parent = bethCables; f.position.y = -0.9; crownParts.push(f); }
+  // Steel compression bands, cable sockets and the tapered collector move as one.
+  const band = new BABYLON.Vector4(348.5/512, 19.5/256, 503.5/512, 57.5/256);
+  const ribs = new BABYLON.Vector4(136.5/512, 202.5/256, 253.5/512, 219.5/256);
+  const cap = new BABYLON.Vector4(121/512, .94, 124/512, .96);
+  function fitting(x, y, z, height, diameterTop, diameterBottom, skin, tessellation = 12) {
+    const m = mesh.CreateCylinder("fitting", { height, diameterTop, diameterBottom, tessellation,
+      faceUV: [cap, skin, cap] }, scene);
+    m.position.set(x,y,z);
+    return m;
+  }
+  const collector = [
+    fitting(0,0,0,1.04,1.57,1.57,ribs),
+    fitting(0,.55,0,.22,1.88,1.88,band),
+    fitting(0,-.55,0,.22,1.88,1.88,band),
+    fitting(0,-.85,0,.46,1.48,.69,ribs),
+    fitting(0,-1.07,0,.16,.78,.78,band)
+  ];
+  const sockets = [];
   // The cables are ropes (K.rope): they hang slack, sway a little, and move with the drum. bethCables' world matrix
   // carries their drum ends (`onDrum`), so when the drum lurches or falls they go with it; a hanger parting at the
   // yoke is `.a = null`, a lead pulled out of her is `.b = null`.
@@ -371,7 +414,17 @@ BETH_ROOM(3, function (K) {
   for (let k = 0; k < 6; k++) {
     const a = k / 6 * Math.PI * 2 + 0.3, ca = Math.cos(a), sa = Math.sin(a), top = new V3(ca * 2.7, YY - 0.8, BZ + sa * 2.7);
     const botL = new V3(ca * 0.62, 0.66, sa * 0.62), bot = toRoom(botL), mid = V3.Lerp(top, bot, 0.5).add(new V3(ca * 0.9, -1.6 - R() * 0.8, sa * 0.9));
+    collector.push(fitting(botL.x,.73,botL.z,.24,.42,.5,band,8));
+    sockets.push(fitting(top.x,YY-.93,top.z,.44,.94,.54,band,8));
     hangers.push(rope({ pts: [top, mid, bot], seg: 12, r: 0.13 + (k % 2) * 0.04, a: top, b: onDrum(botL), wind: 0.05, iters: 10 }));
+  }
+  for (const parts of [collector, sockets]) {
+    const m = BABYLON.Mesh.MergeMeshes(parts, true);
+    m.name = parts === collector ? "crown" : "yokeSockets";
+    m.material = enamel;
+    m.isPickable = false;
+    if (parts === collector) m.parent = bethCables;
+    crownParts.push(m);
   }
   // the leads: where they plug into her: points high on her, on her sides and back, spread round her
   const plugs = (function () {

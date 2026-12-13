@@ -1,4 +1,4 @@
-"""Run from the project root after node tools/casts.js > casts.json. Rebuilds the source for the v47 layer."""
+"""Run from the project root after node tools/casts.js > casts.json. Rebuilds the source for the v48 layer."""
 import bpy,json,pathlib
 root=pathlib.Path(__file__).resolve().parent.parent
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -31,7 +31,7 @@ for g in json.loads((root/'casts.json').read_text()):
  for i,d in enumerate(uv.data):d.uv=uvs[2*i:2*i+2]
  ob=bpy.data.objects.new(name,mesh);cols[g['room']].objects.link(ob)
  ob.location=xyz(g['origin']);ob['origin_game']=g['origin'];ob['game_id']=name;ob['export_edit']=False
- if name.startswith(('Rotor','Bearing','Lid ','Receiver','Brood','Reliquary')):
+ if name.startswith(('Rotor','Bearing','Lid ','Receiver','Brood','Reliquary','Hall • service')):
   mesh.materials.append(painted)
 for screen in bpy.data.screens:
  for area in screen.areas:

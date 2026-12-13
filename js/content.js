@@ -40,7 +40,7 @@ window.SITE = {
     oneLeft: "one light left",                                 // every tube off, the lamp still on
     reach: "it swings away from you",                          // trying the lamp's chain when it's out of reach
     candles: "all of them",                                    // every candle lit
-    power: "",                                                 // the CRT holds its power
+    power: "a door opens behind the shrine",
     tooMuch: "too much",                                       // the breaker trips
     notEnough: "not enough",                                   // the CRT flickers and dies
     dead: "",                                                  // tapping the CRT before it has power

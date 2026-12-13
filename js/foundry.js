@@ -1,10 +1,10 @@
-// BETH v47. Flat-shaded castings, looms and machinery. Metres, Y up.
+// BETH v48. Flat-shaded castings, looms and machinery. Metres, Y up.
 // Geometry is grouped by location or moving part. Baked vertex light avoids per-prop lights.
 (function () {
  const tau=2*Math.PI, sides=[-1,1], F=-55.6;
  const add=(a,b)=>a.map((v,i)=>v+b[i]), sub=(a,b)=>a.map((v,i)=>v-b[i]), mul=(a,k)=>a.map(v=>v*k);
  const cross=([a,b,c],[d,e,f])=>[b*f-c*e,c*d-a*f,a*e-b*d], norm=a=>mul(a,1/(Math.hypot(...a)||1));
- function forge(emit) {
+ function forge(emit, separateSeven=false) {
   let seed=202643;
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
   let sheet=false,positions=[],indices=[],colors=[],uvs=[],normals=[];
@@ -293,17 +293,21 @@
     for(let i=0;i<36;i++){
      const a=tau*i/36,b=tau*(i+1)/36;
      q(pt(a,r,front),pt(b,r,front),pt(b,R,front),pt(a,R,front),l);
-     skin([348,198,156,39]);
+     skin([348+(i%6)*26,198,26,39]);
      q(pt(a,r,front),pt(a,r,back),pt(b,r,back),pt(b,r,front),31);
      q(pt(a,R,front),pt(a,R,back),pt(b,R,back),pt(b,R,front),55);
     }
    }
-   ring(7.89,7.11,0,.98,208);ring(2.36,1.51,-.23,1,212);
-   for(let i=0;i<12;i++){
-    const a=i*tau/12;
-    const vane=(k,d)=>pt(a+(k<2?-.12:.22)+(k===1||k===2?.15:0),k<2?2.17:7.25,d);
-    q(vane(0,.21),vane(3,.21),vane(2,.21),vane(1,.21),i===0?[205,157,92]:[137,154,164]);skin([348,148,156,48]);
-    for(let k of [0,1])q(vane(k,.21),vane(3-k,.21),vane(3-k,.92),vane(k,.92),29);
+   ring(7.89,7.33,0,.98,180);ring(2.46,1.76,-.23,1,208);
+   // Pitched paddles. The leading lip catches light, the trailing edge recedes.
+   for(let i=0;i<9;i++){
+    const a=i*tau/9;
+    const blade=(r,angle,d)=>pt(a+angle,r,d);
+    const A=blade(2.24,-.30,.04), B=blade(7.46,.06,.04);
+    const C=blade(7.46,.39,.76), D=blade(2.24,.24,.76);
+    q(A,B,C,D,i===0?[237,170,86]:[175,186,195]);skin([348,148,156,48]);
+    q(A,B,add(B,[s*.16,0,0]),add(A,[s*.16,0,0]),105);
+    q(D,C,add(C,[s*.16,0,0]),add(D,[s*.16,0,0]),28);
    }
    finish('Rotor '+s,1,[s*13.35,-39,-12.75]);
    const X=(a,b)=>s>0?[a,b]:[-b,-a];
@@ -318,12 +322,50 @@
    for(let j=0;j<14;j++)cast(...X(15.92,16),-48,-30,-21+j*1.28,-20.78+j*1.28,54);
    for(let j=0;j<32;j++){
     const p=(i,r,d)=>[s*d,-39+r*Math.sin(i*tau/32),-12.75+r*Math.cos(i*tau/32)];
-    if(j<16)q(p(0,0,12.62),p(j*2,1.64,12.62),p(j*2+1,1.64,12.62),p(j*2+2,1.64,12.62),30);
-    q(p(j,1.64,12.62),p(j,1.64,16),p(j+1,1.64,16),p(j+1,1.64,12.62),62);
+    // Fixed stepped shaft cap inside the rotating collar.
+    for(const [r,R,d,D,l] of [[0,.72,11.99,11.99,74],[.72,.88,11.99,12.18,135],
+      [.88,1.34,12.18,12.18,186],[1.34,1.48,12.18,12.42,54],
+      [1.48,1.71,12.42,12.42,121],[1.71,1.71,12.42,16,39]]){
+     q(p(j,r,d),p(j+1,r,d),p(j+1,R,D),p(j,R,D),l);
+     if(r===.88)skin([348+(j%4)*39,198,39,39]);
+    }
     q(p(j,8.2,12.28),p(j,8.58,12.28),p(j+1,8.58,12.28),p(j+1,8.2,12.28),87);
    }
    finish('Bearing '+s,1);
   }
+
+  // Hall service jackets. Leave the original concrete and its collision intact.
+  const water=-55.9;
+  for(let j=0;j<7;j++)for(const side of sides){
+   const x=side*1.9,z=64.5+13*j,top=water+((j+(side>0?1:0))%3===0?1.2:1.02);
+   const bottom=water+.143;
+   for(const sign of sides){
+    const face=z+sign*.367,edge=x+sign*.407;
+    q([x-.4,bottom,face],[x+.4,bottom,face],[x+.4,top,face],[x-.4,top,face],184);
+    skin([256,210,44,44]);
+    q([edge,bottom,z-.36],[edge,bottom,z+.36],[edge,top,z+.36],[edge,top,z-.36],134);
+    skin([300,210,44,44]);
+   }
+   box(x,top-.024,z,.86,.055,.77,76);
+   box(x,water+.11,z,1.01,.059,1.01,45);
+  }
+  // Water marks wrap around the plinth feet and the piers at the sides of
+  // the flooded aisle. Batch them with the jackets, clear of the water plane.
+  function tide(x,z,w,d,h,light) {
+   const b=water-.06,t=water+h;
+   for(const side of sides){
+    const face=z+side*d/2,edge=x+side*w/2;
+    q([x-w/2,b,face],[x+w/2,b,face],[x+w/2,t,face],[x-w/2,t,face],light);
+    skin([348,238,156,17]);
+    q([edge,b,z-d/2],[edge,b,z+d/2],[edge,t,z+d/2],[edge,t,z-d/2],light*.75);
+    skin([348,238,156,17]);
+   }
+  }
+  for(const side of sides){
+   for(let j=0;j<7;j++)tide(side*1.9,64.5+13*j,1.026,1.026,.136,149);
+   for(let j=0;j<9;j++)tide(side*(19.5-1.3*j),58+13*j,1.84,2.04,.49,94);
+  }
+  finish('Hall • service jackets',3);
 
   // Sealed broadcast head. A lower return folds back into the building.
   const Y=-35.3,Z=-21.9;
@@ -407,11 +449,14 @@
    }
    finish('Brood • row '+i,1);
    for(const s of sides){
-    for(const [c,x] of [-7.6,-4.7,4.7,7.6].entries()){
+    function leaf(c,x){
      const h=2.1+((i*5+c*3)%4)*.22,y=F+.14+h;
      box(x+s*.188,y-.41,z-.68,.368,.54,.08,59);
      paint(x+s*.188,y-.41,z-.723,.362,.53,[s<0?260:302,148,40,60]);
     }
+    const split=separateSeven && i===1;
+    if(split){leaf(2,4.7);finish('Lid 07 '+s,1);}
+    for(const [c,x] of [-7.6,-4.7,4.7,7.6].entries())if(!split||c!==2)leaf(c,x);
     finish('Lid '+i+' '+s,1);
    }
   });
@@ -659,37 +704,108 @@
     fill(x,y,5,15,51);fill(x+1,y,3,15,212);fill(x+2,y,1,15,142);
    }
   }
-  steel(348,148,156,48,95);
-  for(let i=0;i<14;i++){fill(364+9*i,155,5,33,33);fill(364+9*i,155,1,33,121);}
-  for(let x of [355,495])for(let y of [155,188])stud(x,y);
-  steel(348,198,156,39,89);
-  fill(350,206,152,21,30);fill(351,209,150,3,142);
-  for(let i=0;i<8;i++)fill(358+18*i,218,10,4,i===1?'#deb47f':'#666875');
+  // Broad wear along the airflow, with a folded leading edge and greasy root.
+  steel(348,148,156,48,163);
+  for(let j=0;j<48;j++){
+   fill(348,148+j,156,1,'rgba(8,14,20,'+(.58*j/48)+')');
+   fill(349,148+j,12+r()*26,1,'rgba(10,16,21,.34)');
+  }
+  for(let j=0;j<180;j++)fill(355+r()*124,149+r()*45,2+r()*21,1,
+   j%3?'rgba(39,31,24,.16)':'rgba(235,224,201,.19)');
+  fill(349,192,154,2,207);fill(483,149,3,43,83);fill(487,149,6,43,194);
+  for(let x of [357,372,497])for(let y of [154,188])stud(x,y);
+  steel(348,198,156,39,122);
+  for(const [y,h,l] of [[200,3,184],[205,2,32],[209,14,58],[224,2,170],[232,3,35]])fill(348,y,156,h,l);
+  for(let i=0;i<4;i++)stud(367+39*i,216);
+  // Hall monitor lip and identification plate.
+  steel(120,0,128,22,78);
+  fill(121,3,126,2,20);fill(122,18,124,1,144);
+  for(let i=0;i<16;i++)fill(127+3*i,8,2,7,16);
+  fill(199,7,40,9,'#b2a88c');
+  g.fillStyle='#252934';g.font='bold 8px monospace';g.fillText('MILL 04',202,14);
+  // Pitted concrete, tide marks and the recessed service door.
+  for(let x of [256,300]){
+   steel(x,210,44,44,113);
+   for(let j=0;j<44;j++)fill(x+j,244+(r()*6|0),1,10,'rgba(13,20,23,.52)');
+   fill(x,210,44,4,42);fill(x+2,215,40,1,147);
+   for(let j=0;j<8;j++)fill(x+3+(r()*37|0),216,1,5+r()*24,'rgba(63,44,29,.28)');
+  }
+  rim(262,219,32,23,32);rim(264,221,28,19,82);
+  for(let j=0;j<4;j++)fill(268,224+2*j,19,1,16);
+  fill(267,235,9,2,'#c29662');fill(284,233,4,5,21);
+  fill(306,220,4,22,52);fill(311,220,1,22,155);
+  // Cable braid wears through at clamps. Keep ferrules and stains continuous
+  // across the four faces of each sleeve.
+  const age=TEX.rng(4804);
+  for(let j=0;j<3;j++){
+   const y=208+15*j;
+   for(let x=0;x<256;x++){
+    if((x%37)<9)fill(x,y,1,15,'rgba(20,18,16,.17)');
+    for(let t=0;t<15;t++)if((x-t+16)%8===0)
+     fill(x,y+t,1,1,'rgba(213,203,172,.3)');
+   }
+   for(const x of [5,70,141,219]){
+    fill(x,y,3,15,33);
+    fill(x+3,y,2,15,'#655143');
+    for(let t=0;t<15;t++)fill(x+5,y+t,age()*11,1,'rgba(26,23,22,.42)');
+   }
+   for(let i=0;i<32;i++)fill(10+age()*227,y+age()*13,2+age()*6,1,'rgba(220,209,175,.3)');
+  }
+  // Oil tracks below the crown seal, tempered vent edges and faded inspection stamps.
+  for(let j=0;j<3;j++){
+   const x=256+64*j;
+   for(let i=0;i<22;i++){
+    const u=x+6+(age()*50|0);
+    fill(u,26,1,3+age()*25,'rgba(80,52,25,.26)');
+    fill(u,103,1,4+age()*30,'rgba(61,47,37,.23)');
+   }
+   for(let i=0;i<9;i++){
+    fill(x+16+i*3,52,2,1+age()*5,'rgba(90,62,41,.27)');
+    fill(x+16+i*3,88,2,1+age()*4,'rgba(57,67,80,.3)');
+   }
+   g.fillStyle='rgba(50,51,52,.68)';g.font='bold 8px monospace';
+   g.fillText('M-'+(40+j),x+23,48);
+   for(let i=0;i<9;i++)fill(x+22+age()*19,42+age()*5,2,1,'rgba(218,216,194,.6)');
+  }
+  // Waterlogged base, pale mineral shelf and iron deposits. Two metres wide.
+  for(let x=0;x<156;x++){
+   const y=243+Math.round(1.1*Math.sin(x*.13)+age()*1.6);
+   fill(348+x,238,1,17,82+(age()*30|0));
+   fill(348+x,y,1,255-y,41+(age()*19|0));
+   fill(348+x,y-1,1,1,117+(age()*54|0));
+   if(x%39<5)fill(348+x,238,1,6+age()*10,'rgba(113,71,37,.55)');
+   if(age()<.56)fill(348+x,y+1,1,age()*7,'rgba(148,119,80,.32)');
+  }
   fill(504,248,8,8,'white');
   return canvas;
  }
  window.bethEquipmentAtlas=hardware;
  window.installFoundry=function(K){
   const {scene,C3}=K, pieces={}, mats={}, groups=[[],[],[],[]];
+  // Keep exported row overrides intact. Only the returning procedural row
+  // needs two independent leaves, parented to the ordinary opening stroke.
+  const separateSeven=K.opts.returning && !sides.some(s=>window.BETH_CASTS?.['Lid 1 '+s]);
   forge((name,room,o,stone,data)=>{
    const edit=window.BETH_CASTS && window.BETH_CASTS[name];
    if(edit)data=edit;
    const m=new BABYLON.Mesh(name,scene);
    const vd=Object.assign(new BABYLON.VertexData(),data);vd.applyToMesh(m);
    m.isPickable=false;m.position.set(...o);
-   const equipment=/^(Rotor|Bearing|Receiver|Brood|Lid |Reliquary)/.test(name);
+   const equipment=/^(Hall • service|Rotor|Bearing|Receiver|Brood|Lid |Reliquary)/.test(name);
    const key=equipment?'hardware':name==='Icon'?'icon':stone?'cast':'enamel';
    if(!mats[key]){
     const a=mats[key]=K.glow(key,C3.White());a.backFaceCulling=false;
     if(equipment){
-     const img=window.ASSETS?.textures?.equipment;
-     a.diffuseTexture=img ? new BABYLON.Texture(img,scene,true,true,BABYLON.Texture.NEAREST_SAMPLINGMODE) : K.dyn(hardware(),false);
-     a.diffuseTexture.wrapU=a.diffuseTexture.wrapV=BABYLON.Texture.CLAMP_ADDRESSMODE;
+     a.diffuseTexture=K.equipment;
     }
     if(stone){a._dwNoWarp=true;a.diffuseTexture=K.dyn(K.panels(93,{bands:3,streaks:21}),true);}
    }
    m.material=mats[key];pieces[name]=m;groups[room].push(m);
-  });
+  },separateSeven);
+  if(separateSeven){
+   for(const s of sides)pieces['Lid 07 '+s].parent=pieces['Lid 1 '+s];
+   K.answerSeven=k=>{for(const s of sides)pieces['Lid 07 '+s].position.x=s*.082*k;};
+  }
   const icon=pieces.Icon,dial=pieces.Dial;
   // Snap to the mechanical stop on a restored save as well as on the first power-up.
   icon.material.emissiveColor.set(.16,.21,.29);
@@ -722,11 +838,11 @@
    if(visible[i]===on)return;
    visible[i]=on; for(const mesh of groups[i])mesh.setEnabled(on);
   }
-  let phase=0;
+  K.rotorPhase=0;
   return ({room,eye:e},dt)=>{
    if(room===1&&e.z<4){
-    phase+=dt*.135;
-    for(const s of sides)pieces['Rotor '+s].rotation.x=phase*s+(s>0?0:.18);
+    K.rotorPhase+=dt*.135;
+    for(const s of sides)pieces['Rotor '+s].rotation.x=K.rotorPhase*s+(s>0?0:.18);
     K.once('rotor',e.y<-31&&e.y>-48&&e.z<-4,()=>K.sfx('mill'));
    }
    show(0,e.y>-12);

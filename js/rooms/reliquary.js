@@ -142,6 +142,15 @@ BETH_ROOM(2, function (K) {
     // the draught while the shutter rises, dying away after
     if (riseT >= 0) {
       riseT += dt; draught = riseT < 5.2 ? Math.min(1, Math.max(0, (riseT - 1.3) / 1.2)) : Math.max(0, 1 - (riseT - 5.2) / 3);
+      // The mains panel closes at 1.4 s. Cue the route once the view clears.
+      if (riseT >= 1.65 && !passage.isEnabled()) {
+        passage.setEnabled(true);
+        if (here) {
+          K.sfx("click");
+          if (S.lines?.power) K.say(S.lines.power);
+        }
+      }
+      thresholdAir();
       if (!blown && riseT > 3.4) {                                                      // the nearest to the shutter go out
         blown = true; const keep = Math.max(0, Math.min(candles.length, S.channel == null ? candles.length - 2 : S.channel));
         let out = litCount() - keep;
@@ -210,6 +219,48 @@ BETH_ROOM(2, function (K) {
   const shutterY0 = -54, shutterY1 = -45.6;
   const shutter = K.box(null, 6, 8, 0.6, 0, shutterY0, 45, 0, 4); shutter.material = relMass;
 
+  // The shutter is hidden by the shrine from the front. Spill light along
+  // both clear aisles and leave the reveals lit after the draught dies.
+  const passage = new BABYLON.TransformNode("Hall approach", scene);
+  passage.setEnabled(false);
+  const silver = K.glow("threshold lamps", new C3(.74,.83,.94));
+  const mist = [], still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  for (const side of [-1,1]) {
+    const lamp = K.box(null, .14, 5.25, .09, side*3.12, F+2.8, 43.24);
+    lamp.material = silver;
+    lamp.isPickable = false;
+    lamp.parent = passage;
+    const wash = K.halo(new C3(.32,.39,.5), 1);
+    wash.parent = passage;
+    wash.position.set(side*3.12, F+2.8, 43.17);
+    wash.scaling.set(2.3, 7, 1);
+    for (const [x,z,width,length,angle] of [[2.65,42,3.6,6,-.6],[4.25,38,2.8,9,0]]) {
+      const pool = K.halo(new C3(.21,.26,.34), 1);
+      pool.parent = passage;
+      pool.position.set(side*x, F+.024, z);
+      pool.rotation.set(Math.PI/2, side*angle, 0);
+      pool.scaling.set(width,length,1);
+    }
+    if (!still) for (let i=0; i<3; i++) {
+      const veil = K.halo(new C3(.25,.3,.38), 1, true);
+      veil.parent = passage;
+      veil.scaling.set(3.6+i*.4, .65+i*.22, 1);
+      veil.setEnabled(false);
+      mist.push({veil,side,i});
+    }
+  }
+  function thresholdAir() {
+    for (const {veil,side,i} of mist) {
+      const k = (riseT - 1.9 - i*.52) / 5.4;
+      const visible = k > 0 && k < 1;
+      veil.setEnabled(visible);
+      if (!visible) continue;
+      const x = 1.65 + 2.55*K.ease(Math.min(1,k*3.6)) + .22*Math.sin(7*k+i);
+      veil.position.set(side*x, F+.18+i*.055, 43.6-10*k);
+      veil.visibility = .84*Math.sin(Math.PI*k);
+    }
+  }
+
   let power = false;
   const floor = K.W(-7.6, 7.8, 21.2, 43.7, F);
   K.hole(floor, { x0: -3.2, x1: 3.2, z0: 36.1, z1: 40.1 });
@@ -277,9 +328,11 @@ BETH_ROOM(2, function (K) {
     if (K.wakeDial) K.wakeDial(instant);
     power = true; faceDirty = true; crtH.visibility = 1; if (crtL) crtL.intensity = 1.5;
     vT = instant ? 9 : 0; if (instant) setLev(LEV.down);           // coming back: the breaker is as it was left, down
+    passage.setEnabled(!!instant);
     if (instant) {                    // coming back: as it was left, SITE.channel candles burning
       const keep = Math.max(0, Math.min(candles.length, S.channel == null ? candles.length - 2 : S.channel));
       candles.forEach((c, i) => setLit(c, i < keep)); blown = true; drawCRT(0);
+      riseT = -1; draught = 0; thresholdAir();
       shutter.position.y = shutterY1; return;
     }
     drawCRT(0);
@@ -294,10 +347,10 @@ BETH_ROOM(2, function (K) {
     faceDirty = true;
     const v0 = load(), holds = power || v0 === TARGET, a0 = levA;
     K.tween(0.3, (k) => setLev(a0 + (LEV.down - a0) * k * k), () => { K.sfx("clank"); if (!holds) setTimeout(() => K.tween(0.5, (k) => setLev(LEV.down + (LEV.up - LEV.down) * K.ease(k))), 450); });
-    const surge = () => { const base = [wellL.intensity, h3.intensity]; K.tween(1.4, (k) => { const f = Math.random() < 0.5 ? 0.1 : 1; wellL.intensity = base[0] * f; h3.intensity = base[1] * f; if (k >= 1) { wellL.intensity = base[0]; h3.intensity = base[1]; } }); };
+    const surge = () => { if (still) return; const base = [wellL.intensity, h3.intensity]; K.tween(1.4, (k) => { const f = Math.random() < 0.5 ? 0.1 : 1; wellL.intensity = base[0] * f; h3.intensity = base[1] * f; if (k >= 1) { wellL.intensity = base[0]; h3.intensity = base[1]; } }); };
     if (power) { surge(); crtFlash = 0.4; return { sfx: "surge" }; }
     const v = load();
-    if (v === TARGET) { surge(); powerOn(false); return { sfx: "power", line: S.lines && S.lines.power, close: 1.4 }; }
+    if (v === TARGET) { surge(); powerOn(false); return { sfx: "power", close: 1.4 }; }
     if (v > TARGET) {
       surge(); needle = GMAX + 2;
       setTimeout(() => { switches.forEach((s) => setSwitch(s, false)); K.sfx("click"); }, 700);
@@ -315,6 +368,7 @@ BETH_ROOM(2, function (K) {
     draw(g, t, onWall) {
       PANEL.plate(g, 176, 272);
       PANEL.label(g, "MAINS", 14, 15); PANEL.led(g, 155, 12, power, PANEL.green);
+      if (power) PANEL.label(g, "HALL", 108, 15, { color: "#cedfeb" });
       PANEL.well(g, 14, 26, 148, 76); drawDial(g, 88, 94, 58, 1.6);
       switches.forEach((s, i) => {
         const r = swRect(i);

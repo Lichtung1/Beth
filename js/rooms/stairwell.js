@@ -19,8 +19,8 @@
    the upper monitors die with it, the middle ones with the slit; the lowest stay, with the door. */
 BETH_ROOM(1, function (K) {
   const { scene, S, V3, C3 } = K, ST = K.stair, mesh = BABYLON.MeshBuilder;
-  const wallM = K.mat("descentC", { tex: K.panels(47, { bands: 4, streaks: 20 }), color: new C3(0.74, 0.82, 1), spec: new C3(0.12, 0.13, 0.16), pow: 30 });
-  const massM = K.mat("descentMass", { tex: K.panels(53, { bands: 2, streaks: 6 }), color: new C3(0.42, 0.47, 0.6), spec: new C3(0.3, 0.33, 0.4), pow: 48 });   // the block: darker, smoother
+  const wallM = K.mat("descentC", { tex: K.panels(47, { bands: 4, streaks: 20, shuttering: true }), color: new C3(0.74, 0.82, 1), spec: new C3(0.12, 0.13, 0.16), pow: 30 });
+  const massM = K.mat("descentMass", { tex: K.panels(53, { bands: 2, streaks: 6, shuttering: true }), color: new C3(0.42, 0.47, 0.6), spec: new C3(0.3, 0.33, 0.4), pow: 48 });   // the block: darker, smoother
   K.part("descent", wallM); K.part("mass", massM); K.part("stacks", K.dark);
   const T = (...a) => K.slab("descent", ...a, 4), M = (...a) => K.slab("mass", ...a, 4);
 
@@ -43,27 +43,92 @@ BETH_ROOM(1, function (K) {
   // ceiling: a slot along the back wall, and the strip the altar stair comes down through
   T(-13, 13, CEIL, CEIL + 1, Z0 + 1.9, -4.8); T(-13, -1.8, CEIL, CEIL + 1, -4.8, 6); T(1.8, 13, CEIL, CEIL + 1, -4.8, 6); T(-13, 13, CEIL, CEIL + 1, 6, Z1);
 
-  // ---------------- the block, and the stair on its back ----------------
-  const first = Math.round((ST.z(0) - ZB) / ST.RUN);             // the altar-stair step over the front face of the block
-  for (let i = first; i < ST.NS; i += 2) M(-MX, MX, SF, ST.y(i + 2) - 0.5, ST.z(i + 2), ST.z(i));
-  M(-MX, MX, SF, YA - 0.5, Z0 + 1, ZA);
-  // upstands either side of the altar stair once it is out of the ceiling
-  for (let i = 117; i < ST.NS; i++) [-1, 1].forEach((s) => M(s < 0 ? -MX : 1.3, s < 0 ? -1.3 : MX, ST.y(i + 1) - 0.5, ST.y(i + 1) + 1.0, ST.z(i + 1), ST.z(i)));
-
-  // landing A
-  T(-FX, FX, YA - 0.5, YA, Z0 + 1, ZA);
-  [-1, 1].forEach((s) => {
-    const X = (a, b) => (s < 0 ? [-b, -a] : [a, b]);
-    T(...X(FX - 0.15, FX), YA, YA + 1, Z0 + 1, ZA);
-    // side flight, cantilevered off the block, and its upstand
-    for (let i = 0; i < N2; i++) {
-      const top = YA - R2 * (i + 1), z = ZA + ST.RUN * i;
-      T(...X(MX, FX), top - 0.5, top, z, z + ST.RUN); T(...X(FX - 0.15, FX), top, top + 1.0, z, z + ST.RUN);
+  // A vertical section through a sloping pour. Shear instead of rotating a box
+  // so its ends butt vertically against the landings. UVs follow the shuttering.
+  function pour(part, left, right, z0, z1, y0, y1, depth, grounded=false) {
+    const m = K.box(part, right-left, depth, Math.abs(z1-z0), (left+right)/2,
+      (y0+y1-depth)/2, (z0+z1)/2, 0, 4);
+    const slope = (y1-y0)/(z1-z0);
+    const p = m.getVerticesData("position"), n = m.getVerticesData("normal");
+    const uv = m.getVerticesData("uv"), col = m.getVerticesData("color");
+    for (let i=0; i<p.length/3; i++) {
+      const y = p[3*i+1], z = p[3*i+2];
+      const weight = grounded ? y/depth+.5 : 1;
+      p[3*i+1] += slope*z*weight;
+      if (n[3*i+1] && weight) {
+        n[3*i+1] /= Math.hypot(1,slope);
+        n[3*i+2] = -slope*n[3*i+1];
+      }
+      if (n[3*i]) {
+        uv[2*i] = (m.position.z+z)/4;
+        uv[2*i+1] = (y-depth/2)/4;
+      }
+      const shade = n[3*i+1]<0 ? .42 : y<0 ? .69 : 1;
+      for(let j=0;j<3;j++) col[4*i+j] *= shade;
     }
-    T(...X(FX - 0.15, FX), YB, YB + 1, ZB, ZB1); T(...X(1.6, FX), YB, YB + 1, ZB1 - 0.15, ZB1);        // landing B's edges
-  });
-  T(-FX, FX, YB - 0.5, YB, ZB, ZB1);                                                                     // landing B
-  for (let i = 0; i < N3; i++) M(-1.6, 1.6, SF, YB - R3 * (i + 1), ZB1 + ST.RUN * i, ZB1 + ST.RUN * (i + 1));   // the last flight, solid
+    for (const [kind,data] of [["position",p],["normal",n],["uv",uv],["color",col]]) m.setVerticesData(kind,data);
+  }
+
+  // One continuous cap and sill. Deep, regularly spaced voids reveal the
+  // machinery without putting a post in the middle of each view.
+  function parapet(left,right,z0,z1,y0,y1,bays) {
+    const cast = (a,b,top,depth) => pour("descent",left,right,
+      z0+(z1-z0)*a,z0+(z1-z0)*b,y0+(y1-y0)*a+top,y0+(y1-y0)*b+top,depth);
+    cast(0,1,.27,1.02);
+    cast(0,1,1.02,.26);
+    for(let i=0;i<=bays;i++) cast(Math.max(0,(i-.22)/bays),Math.min(1,(i+.22)/bays),.76,.49);
+  }
+
+  // One mesh for the exposed treads and risers. The eight wear strips run
+  // from the shaded back edge across the nosing and down the vertical face.
+  const treadMat = K.mat("wornConcrete", { tex: TEX.treads(), color: new C3(.78,.86,1) });
+  treadMat._dwNoWarp = true;
+  K.part("flight",treadMat);
+  const treadData = new BABYLON.VertexData();
+  const pos=[], idx=[], uv=[], normals=[];
+  function flight(left,right,z0,y0,count,run,rise,solid=false) {
+    const dir = Math.sign(run);
+    const face = (z,y,Z,Y,ny,nz,row,end) => {
+      const base = pos.length/3;
+      for (const [u,v] of [[0,0],[1,0],[0,1],[1,1]]) {
+        pos.push(u ? right : left,v ? Y : y,v ? Z : z);
+        normals.push(0,ny,nz);
+        uv.push((u ? 254.5 : 1.5)/256,1-(v ? end : row)/256);
+      }
+      for(const j of (dir>0 ? [0,1,2,1,3,2] : [0,2,1,1,2,3])) idx.push(base+j);
+    };
+    for(let i=0;i<count;i++) {
+      const z=z0+run*i, y=y0-rise*(i+1), row=(i*5%8)*32;
+      face(z,y+rise,z,y,0,dir,row+21.5,row+30.5);
+      if (!solid || i<count-1) face(z,y,z+run,y,1,0,row+1.5,row+19.5);
+    }
+    if (!solid) pour("descent",left,right,z0,z0+run*count,y0-rise,y0-rise*(count+1),.46);
+  }
+
+  // The altar flight is carried by a central spine. Its exposed end bridges
+  // the last stretch of tunnel. The side flights cantilever from the spine.
+  const first = (ST.z(0)-ZB)/ST.RUN;
+  M(-MX,MX,SF,YA-.65,Z0+1,ZA);
+  pour("mass",-MX,MX,ZB,ZA,ST.y(first)-.65,YA-.65,(ST.y(first)+YA)/2-.65-SF,true);
+  flight(-1.3,1.3,ST.z(100),ST.y(100),ST.NS-100,-ST.RUN,ST.RISE);
+  T(-FX,FX,YA-.84,YA,Z0+1,ZA);
+  T(-FX,FX,YB-.84,YB,ZB,ZB1);
+  for (const s of [-1,1]) {
+    const X = (a,b) => s<0 ? [-b,-a] : [a,b];
+    parapet(...X(1.3,1.56),ST.z(117),ZA,ST.y(117),YA,4);
+    parapet(...X(FX-.15,FX+.23),ZA,ZB,YA,YB,3);
+    for (const [z0,z1,y] of [[Z0+1,ZA,YA],[ZB,ZB1,YB]]) {
+      T(...X(FX-.15,FX+.23),y-.84,y+1.02,z0,z1);
+    }
+    T(...X(1.6,FX-.15),YB,YB+1.02,ZB1-.22,ZB1);
+    flight(...X(MX,FX-.15),ZA,YA,N2,ST.RUN,R2);
+    // Solid cheeks on the short flight die into the server floor.
+    pour("mass",...X(1.6,1.86),ZB1,ZF-.1,YB+.12,SF,(YB+.12-SF)/2+.05,true);
+  }
+  M(-1.6,1.6,SF,YB-.84,ZB1-.29,ZB1);
+  flight(-1.6,1.6,ZB1,YB,N3,ST.RUN,R3,true);
+  Object.assign(treadData,{positions:pos,indices:idx,normals,uvs:uv});
+  treadData.applyToMesh(K.put("flight",new BABYLON.Mesh("flight",scene)));
 
   // ---------------- light ----------------
   const COLD = new C3(0.82, 0.9, 1), GREEN = new C3(0.35, 1, 0.6), TUBE = new C3(0.62, 0.72, 1);   // TUBE: the light of a dead channel. Green is the door, and nothing else in this room
@@ -153,13 +218,36 @@ BETH_ROOM(1, function (K) {
   const rackBits = [0, 1, 2].map(() => [...Array(36)].map(() => ({ on: Math.random() < 0.7, rate: Math.random() < 0.2 ? 4 + Math.random() * 8 : Math.random() < 0.5 ? 0.3 : 0, dead: Math.random() < 0.12, c: Math.random() < 0.85 ? [150, 170, 210] : [235, 240, 255] })));
   const strips = [];
   ROWS.forEach((z, r) => COLS.forEach((x, c) => { const h = 2.1 + ((r * 5 + c * 3) % 4) * 0.22; strips.push({ p: plane(0.6, 0.15, x, SF + 0.14 + h - 0.48, z - 0.652, rackOn[(r + c) % 3]), r, k: (r + c) % 3 }); }));
+  // On a return, 07 briefly answers before the second row receives power.
+  // Ignore the approach once ordinary shutter motion has started.
+  const seven = 6;
+  const response = K.opts.returning ? halo(new C3(.82,.44,.14), 1.1,.66, 4.7, SF+2.49, 9.24, false) : null;
+  if (response) response.setEnabled(false);
+  let answer = 0, lastZ = null;
+  function answerStep(dt, ctx) {
+    const e = ctx.eye;
+    const here = ctx.room === 1 && e.y < SF+4.5 && Math.abs(e.x)<3.5;
+    if (!here || K.did("lid1")) answer = 0;
+    else if (lastZ !== null && e.z > lastZ && e.z > -.8 && e.z < 3.8) {
+      K.once("answer07", true, () => { answer = 2.25; K.sfx("relay"); });
+    }
+    lastZ = here ? e.z : null;
+    answer = Math.max(0,answer-dt);
+    const k = K.ease(Math.min(1,answer/.85,(2.25-answer)/.55));
+    response.setEnabled(k>0);
+    response.visibility = k;
+    if (K.answerSeven) K.answerSeven(reduced?.matches ? 0 : k);
+  }
   let rackAcc = 0;
   function rackStep(dt, t) {
     rackAcc += dt; if (rackAcc < 0.09) return; rackAcc = 0;
     rackC.forEach((cv, k) => { const g = cv.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, 24, 6);
       rackBits[k].forEach((b, i) => { if (b.rate && Math.random() < b.rate * 0.09) b.on = !b.on; if (b.dead || !b.on) return; const f = 0.35 + Math.random() * 0.15; g.fillStyle = `rgb(${b.c[0] * f | 0},${b.c[1] * f | 0},${b.c[2] * f | 0})`; g.fillRect((i % 12) * 2, ((i / 12) | 0) * 2, 1, 1); });
       rackT[k].update(); });
-    strips.forEach((q) => { const off = leds.some((l) => l.r === q.r && l.off); q.p.material = off ? rackOff : rackOn[q.k]; });
+    strips.forEach((q,i) => {
+      const waiting = response && i === seven && !K.did("lid1");
+      q.p.material = waiting ? (answer ? ledOn : rackOff) : leds[i].off ? rackOff : rackOn[q.k];
+    });
   }
 
   // ---------------- the screen on the back wall ----------------
@@ -189,7 +277,8 @@ BETH_ROOM(1, function (K) {
   const bigFloor = K.halo(new C3(0.07, 0.088, 0.135), 1); bigFloor.scaling.set(9, 7, 1); bigFloor.position.set(0, YA + 0.04, ZA - 2.2); bigFloor.rotation.x = Math.PI / 2;   // its light on landing A
   // its light thrown out into the haze over the void, toward the stair, dust turning in it; it dies with the screen
   const screenShaft = K.shaft({ name: "screenShaft", p: new V3(0, BY, BZf + 0.61), u: new V3(BW * 0.45, 0, 0), v: new V3(0, BH * 0.45, 0), d: new V3(0, -7, 18), spread: 1.35, k: 0.075, color: new C3(0.62, 0.7, 0.95) });
-  K.motes([screenShaft], 70);
+  const screenDust = K.motes([screenShaft], 70);
+  const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)");
   // what it says: SITE.crt, a line at a time, typed out, held, wiped; snow and a ghost of the cross between
   const SAY = (S.crt && S.crt.length ? S.crt : ["are you still there"]).map((l) => { const out = [""]; String(l).split(" ").forEach((w) => { const i = out.length - 1; if ((out[i] + " " + w).trim().length > 15 && out[i]) out.push(w); else out[i] = (out[i] + " " + w).trim(); }); return out; });
   let markOff = 0, markSet = false;                               // the mark's clock (drawBig), set as you come out of the ceiling
@@ -346,7 +435,11 @@ BETH_ROOM(1, function (K) {
     body.rotation.set((HR() - 0.5) * 0.22, aim + Math.PI + (HR() - 0.5) * 0.3, (HR() - 0.5) * 0.18 + (n % 3 === 0 && outer ? 0.45 : 0));    // askew; now and then one hangs by a corner
     const glass = srcGlass[alive ? band : 3].createInstance("hg"); glass.parent = body;
     const top = y + 0.5 * sc, cable = srcCable.createInstance("hc"); cable.parent = pivot; cable.scaling.y = CEIL - top; cable.position.set(0, (top - CEIL) / 2, 0);
-    hung.push({ pivot, ph: HR() * 6.3, amp: 0.008 + HR() * 0.012 + (HR() < 0.08 ? 0.04 : 0), twist: 0.03 + HR() * 0.05 });
+    // Only sets in the two rotor wakes respond. Keep the cable anchored and
+    // let glass, body and cable swing together as one suspended load.
+    const radius = Math.hypot(y + 39, z + 12.75);
+    const wake = side * Math.max(0, 1 - (radius/8)**2) * (outer ? 1 : .55);
+    hung.push({ pivot, wake, ph: HR() * 6.3, amp: 0.008 + HR() * 0.012 + (HR() < 0.08 ? 0.04 : 0), twist: 0.03 + HR() * 0.05 });
   }
   const hungMeshes = [srcBody, ...srcGlass, srcCable];
   function drawBand(k, live, t) {             // one small picture per band: faint snow, a roll, now and then the mark; `live` 0..1 dims it
@@ -416,7 +509,7 @@ BETH_ROOM(1, function (K) {
     },
     panels: {},
     lights(merged) {
-      const inc = [merged.descent, merged.mass, merged.stacks, ...leaves, ...ribs, ...hungMeshes, ...fallers.map((f) => f.body), ...fallers.map((f) => f.cable)].filter(Boolean);
+      const inc = [merged.descent, merged.mass, merged.flight, merged.stacks, ...leaves, ...ribs, ...hungMeshes, ...fallers.map((f) => f.body), ...fallers.map((f) => f.cable)].filter(Boolean);
       K.hemi("dHemi", new C3(0.1, 0.13, 0.22), new C3(0.03, 0.04, 0.06), 0.8, inc);
       slotL = new BABYLON.PointLight("dSlot", new V3(0, CEIL - 2.5, Z0 + 4), scene);
       slotL.diffuse = COLD; slotL.specular = COLD; slotL.range = 46; slotL.includedOnlyMeshes = inc;
@@ -425,7 +518,7 @@ BETH_ROOM(1, function (K) {
       doorL = new BABYLON.PointLight("dDoor", new V3(0, SF + 2.6, 17.5), scene);
       doorL.diffuse = GREEN; doorL.specular = GREEN; doorL.intensity = 1.1; doorL.range = 26; doorL.includedOnlyMeshes = inc;
       bigL = new BABYLON.PointLight("dBig", new V3(0, BY - 0.5, BZf + 4.5), scene);
-      bigL.diffuse = TUBE; bigL.specular = TUBE; bigL.intensity = 1.5; bigL.range = 36; bigL.includedOnlyMeshes = [merged.descent, merged.mass].filter(Boolean);
+      bigL.diffuse = TUBE; bigL.specular = TUBE; bigL.intensity = 1.5; bigL.range = 36; bigL.includedOnlyMeshes = [merged.descent, merged.mass, merged.flight].filter(Boolean);
     },
     update(dt, t, ctx) {
       // the door answers anyone within a few steps of it, on either side
@@ -436,7 +529,12 @@ BETH_ROOM(1, function (K) {
         const o = K.ease(doorK); leaves.forEach((l, i) => (l.position.x = (i ? 1 : -1) * (1.5 + 2.95 * o)));
         seam.visibility = seamH.visibility = 1 - Math.min(1, doorK * 4);
       }
-      if (ctx.room !== 1 || !slotL) return;
+      if (response) answerStep(dt, ctx);
+      if (ctx.room !== 1 || !slotL) {
+        K.fx.mill = 0;
+        screenDust.gravity.x = 0;
+        return;
+      }
       fallStep(dt, t, e);
       { const on = Math.abs(e.y - 1.65 - YA) < 0.6 && e.z < ZA - 0.4 ? 1 : 0; if (on && !camYou) { visitorTime=t; K.sfx("static"); K.fx.kick = Math.max(K.fx.kick, 0.08); } camYou = on; youX = e.x; youZ = e.z; }
       const y = ctx.eye.y - 1.65, k = Math.min(1, dt * 1.2);
@@ -457,12 +555,26 @@ BETH_ROOM(1, function (K) {
       if (makerT > 0) makerT = Math.max(0, makerT - dt);
       bigAcc += dt; if ((bigK > 0 && bigAcc > (bigK < 0.999 ? 0.03 : 0.1)) || (bigK === 0 && bigDrawn !== 0)) { bigAcc = 0; bigDrawn = bigK; drawBig(t); }
       hungAcc += dt; if (hungAcc > 0.16) { hungAcc = 0; drawBand(0, a, t); drawBand(1, b, t); drawBand(2, 1, t); }
-      hung.forEach((h) => { h.pivot.rotation.set(h.amp * Math.sin(t * 0.41 + h.ph), h.twist * Math.sin(t * 0.13 + h.ph * 2), h.amp * Math.sin(t * 0.33 + h.ph * 1.3)); });   // they turn and sway on their cables
+      // Nine blade passages per revolution. The two banks have a phase
+      // offset, so the dust in the middle of the beam drifts back and forth.
+      const beat = (K.rotorPhase || 0) * 9;
+      const still = reduced?.matches;
+      screenDust.gravity.x = still ? 0 : .19 * Math.sin(beat - .8);
+      for (const h of hung) {
+        const pressure = still ? 0 : h.wake * (.027 + .019 * Math.sin(beat + (h.wake > 0 ? 1.62 : 0) - h.ph*.2));
+        h.pivot.rotation.set(h.amp * Math.sin(t*.41 + h.ph),
+          h.twist * Math.sin(t*.13 + h.ph*2) + pressure*.65,
+          h.amp * Math.sin(t*.33 + h.ph*1.3) - pressure);
+      }
+      const range = Math.hypot(13.35 - Math.abs(e.x), e.y + 39, e.z + 12.75);
+      K.fx.mill = smooth(0, 1, (20 - range)/10) * (.86 + .14*Math.sin(beat+.81));
       mistStep(dt, t); rackStep(dt, t); screenShaft.dim = flick * 0.9 + 0.1 * bigK;
       const breathe = 0.9 + Math.sin(t * 0.9) * 0.1; doorL.intensity = 1.1 * breathe; doorH.visibility = breathe; lit(lineM, 0.6 + breathe * 0.4);
       // on the floor: each row of the stacks loses its lamps as you pass it. Behind you there is nothing left on.
       if (e.y < SF + 2.2) ROWS.forEach((z, r) => K.once("row" + r, e.z > z + 1.4, () => { if(K.closeBrood)K.closeBrood(r); leds.forEach((q) => { if (q.r === r) q.off = true; }); K.sfx("relay"); K.fx.kick = Math.max(K.fx.kick, 0.06); }));
-      leds.forEach((q) => { q.led.material = q.off ? ledOff : Math.sin(t * (2.3 + q.ph * 3) + q.ph * 40) > -0.94 && Math.random() > 0.012 ? ledOn : ledOff; });   // they burn steadily, and gutter now and then
+      leds.forEach((q,i) => {
+        if (response && i === seven && !K.did("lid1")) { q.led.material = answer ? ledOn : ledOff; return; }
+        q.led.material = q.off ? ledOff : Math.sin(t * (2.3 + q.ph * 3) + q.ph * 40) > -0.94 && Math.random() > 0.012 ? ledOn : ledOff; });   // they burn steadily, and gutter now and then
       if (!done && y < SF + 0.3) { done = true; K.solved(1, S.lines && S.lines.dark); }
     },
     solve() { done = true; },

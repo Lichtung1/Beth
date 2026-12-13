@@ -1,0 +1,137 @@
+# BETH | The Mill
+
+**v48 in development · v47 playable baseline.** This handoff supersedes the v42 playtest recommendation in the [Space repair log and roadmap](https://chatgpt.com/space/page_6b1d83602a588191aac7489e8f4d9797). Keep the original v47 ZIP for comparison. The route below contains puzzle and ending spoilers.
+
+## What the player should feel
+
+**BETH is a machine disguised as a church.** From the snow, the building reads as a silent church. The descent reveals an institution large enough to house its own machinery. By the time the player reaches Beth, the relationship between worship and maintenance should feel obvious without exposition.
+
+Keep the first view almost empty. Use the dark porch, a few power lines, deep concrete cuts and a single luminous inverted cross to draw the player forward. The long upper stem and low crossbar matter. Let Winnipeg-inspired vertical fluting frame the broad, unbroken sanctuary. Below ground, repeat the cross sparingly through screens, gaps and light. Reserve the full green wire figure for the Hall.
+
+## Material and camera direction
+
+Treat the aisle as a service route, the shrine as a switchboard and the Hall as the machine’s heart. Let the player see what carries the load, where the cables terminate and what moves when power returns. Use repeated structural bays, exposed concrete pours, deep openings and continuous supports. Keep the exterior quiet.
+
+Use flat low-poly silhouettes and baked shadows. Spend geometry on profile, contact, depth and motion. Paint seams, vents, cast marks, worn edges and waterlines where use would leave them. Check the shapes at 200 pixels before adding finer marks. Keep `textures/equipment.png` at 512 × 256 with its bottom-right white 8 × 8 patch. Keep the atlas painter in `js/foundry.js` aligned with the painted regions.
+
+Keep nearest sampling, Auto 300 → 240 → 200 short-side pixels, 5 bits per channel, fine 4 × 4 Bayer strength 1, wobble 0 and warp 0.07. Blue-grey concrete and silver screens carry most scenes. Use warmth sparingly, green for signals and Beth, and red architectural light for the ending.
+
+On iPhone, skip optional tap-to-focus. Keep puzzle panels, room lenses and authored camera beats. Scope gesture suppression to the gameplay canvas. Preserve browser zoom elsewhere. Release interrupted drags and clear focus on panel close, orientation change or app suspension.
+
+## Where to edit
+
+| Concern | Primary source |
+| --- | --- |
+| Entry, loading and failure handling | `index.html`, `js/loader.js`, `js/main.js`, `js/audio.js` |
+| Movement, look, save state and loop | `js/main.js`, `js/world.js`, room-specific predicates |
+| Geometry, equipment paint and mechanical assemblies | `js/foundry.js`, `textures/equipment.png`, `blender/foundry.blend` |
+| Text, puzzle values and media settings | `js/content.js` |
+| Screen treatment, concrete and panel drawing | `js/ps1.js`, `js/textures.js`, `js/panelkit.js` |
+| Export rules and legacy model ownership | `BLENDER.md`, `js/world.js`, `blender/export_casts.py` |
+
+There are four runtime rooms. Exterior and Chapel share room 0. Descent and Server Nest share room 1. Reliquary is room 2 and Hall is room 3. Use vertical bounds whenever places overlap.
+
+## Exterior
+
+**Room 0 · `js/rooms/church.js` and `js/foundry.js`**
+
+The ten-step approach crosses a barren snow court. The north chapel has a deep porch, a sloping slab, an offset ribbed bell wall and a low gallery. A spiral ramp wraps the western core. Receding terraces stand east. A bridge frames the southern opening. These buildings establish scale and sightlines. Their interiors are scenery.
+
+Sparse gusts travel sideways along the step edges, with long still intervals. Keep them low enough to read the cross and the returning boot prints. Fog and reduced motion clear the ground drift. The snow blowing through the doorway has its own emitter.
+
+On approach, the entrance leaves part with stone noise and falling dust. Keep the direct walk clear. The freight lift, dense overhead wires and arbitrary skyline clutter were deliberately removed. Check the view behind spawn as carefully as the view ahead.
+
+## Chapel
+
+**Room 0 · `js/rooms/church.js`**
+
+Clerestory shafts, drifting snow, organ pipes and the lit cross frame the aisle. The floor and wall lightmaps use a second UV set for pew contact shadows, damp concrete and bands of daylight. Preserve enough separation between the terminal, hymn board and background at 200 pixels.
+
+- Past the pews, a seated figure can appear behind the player. The reveal depends on turning around. Proximity or a lingering look breaks the light and leaves the pew empty.
+- The hymn board gives **1995**. Enter it at the altar. The organ responds and the floor opens behind the altar. Both sides must lead safely onto the stairs.
+- On return, boot prints cross the snow and turn towards the back pew. A distant organ sounds. The exterior intake and the older inner door logic are separate. The current loop hook enables prints and sound. Verify the door visually before treating the older closed-door checklist as a requirement.
+
+**Camera regression.** The stair flight runs directly under the nave. The old rule pulled the view down about 32° while walking towards the entrance. At aisle centre, test Z = 15, 22 and 30 with feet at Y = 0. Facing the entrance must yield no stair target. The downhill rule compares feet height with `ST.y((ST.z(0) - z) / ST.RUN)` within 1.25 rises. A room-number check alone misses the upper treads.
+
+## Descent
+
+**Room 1 · `js/rooms/stairwell.js` and `js/foundry.js`**
+
+The narrow tunnel releases the player into a deep void. Lights die along the stair. The view lifts from the treads towards a bowed broadcast screen suspended over the first landing. Its scale rules out hand-operated controls. Keep the small maker credit on the lower bezel and preserve the active area.
+
+The exposed flight begins at tread 100. The stairwell builds the treads and risers as one mesh. Thick sloping slabs carry the side flights out from the central spine. Continuous concrete caps frame four openings per side on the upper run and three on each returning flight. Keep the shaft of light on the spine, screen reveal and sightlines into both bays clear. The legacy `mass` override would put stepped barriers back through these openings.
+
+The eight tread variants in `TEX.treads()` concentrate wear at the lip and leave damp corners by the walls. Timber impressions follow the long faces. On the equipment atlas, retain the crown oil tracks, inspection marks, cable clamps and bottom strip of mineral deposits shared by the flooded plinths and pier feet.
+
+The Mill adds two recessed, counter-rotating drums behind hanging CRTs. Each turns around its local X axis. Nine broad pitched vanes pass a fixed stepped bearing. Keep one ochre blade per rotor, a worn leading edge and a dark recess. Check both front and oblique views through the hanging screens. The low rumble starts once during descent. The nearest suspended CRTs lean into the aisle as blades pass, and dust moves sideways in the screen beam. Reduced motion skips both added effects. A filtered layer of the drone follows distance to the bays and fades by the server floor. The machinery belongs in peripheral vision. Keep the glass, stair edge and next landing readable. The old `w_descent` shell can cover the openings if its `descent` mesh override is re-enabled.
+
+## Server Nest
+
+**Room 1 · floor of the Descent**
+
+Twelve numbered egg-shaped vessels sit in three rows. Faceted enamel shells carry stained seams, fasteners, maintenance stripes, numbered plates and interchangeable tray textures. Preserve the different blank slots. Warm lamps break the cold palette.
+
+Paired cables rise from each crown towards wall boxes. The foot feeds converge between each pair of vessels. Keep cable turns smooth, the centre path clear and each end visibly seated. The old parallel cable generators were removed.
+
+Approach a row to see its two shutters open slightly out of step. Walk beyond it and look back. The lamps and activity strips die, then the shutters close slowly. Backtracking should leave the row spent. Test all three rows, including a quick pass through a trigger.
+
+### The answering rack
+
+After B-SIDE, the same saved flag that enables the boot prints also arms rack 07. Walking forward off the final flight gives one soft relay click and a warm pulse through the shutters. The leaves part slightly and settle before the ordinary row stroke. The normal stroke takes priority if the player rushes ahead. Reduced motion retains the light and sound only. The moment can be missed. Backtracking never replays it in the same visit. Reset clears the return flag.
+
+## Reliquary
+
+**Room 2 · `js/rooms/reliquary.js` and `js/foundry.js`**
+
+The shrine sits under a light well between fluted piers. Perforated uprights, angled bearing supports, patch fields and trays carry the central CRT, smaller sets and rotating cross. Braided looms descend through clamps. A floor cable connects the right-wall mains to the shrine. Keep the player-facing screens and candles unobstructed.
+
+- The chamfered metal surround frames a working gauge. The wall face and close-up share the panel drawing. Test the switches, needle, hinged lever and hit areas after any mounting change.
+- From reset, switches **2 and 4**, then the main lever, provide a known working test. Underload and overload should remain recoverable. On success the dial turns, screens wake and the Hall shutter rises.
+- The candle count controls the CRT channel. Channel **7** carries the mark. Verify the powered screen can be selected and the unpowered screen stays inactive.
+
+### Finding the Hall
+
+The player faces the right wall when the mains close-up drops away. On success the meter identifies the Hall. After the panel closes, the line “a door opens behind the shrine” accompanies a relay click. Two cold silver strips illuminate the recessed portal. Light falls along both aisles and low mist rolls out with the candle draught. Leave the player in control.
+
+The route stays lit on return. Restore the open shutter and steady light without the line, mist or sound. Reduced motion keeps the steady guidance and omits the mist and breaker flicker. Test muted from the panel and both approaches. Failed loads must leave the route dark.
+
+## Hall and return
+
+**Room 3 · `js/rooms/hall.js`, `js/water.js` and `js/main.js`**
+
+The flooded nave narrows towards Beth under a cross of daylight. Passing screens wake. Static builds, drops into silence and gives way to the awakening. Preserve the falling mechanism, fracture, water response and red threshold. The ending leads to B-SIDE and a reload into the snow. The Hall is the payoff, with no additional combination puzzle.
+
+The flooded aisle repeats the Reliquary’s equipment language. Service panels and tide marks sit over the original plinths. Hall CRTs share a separate casing geometry so the shrine keeps its UVs. The six yoke sockets stay overhead when the banded cable head falls. Keep the leads seated through the first lurch and preserve the water impact.
+
+Keep Beth’s roughly nine-metre body, veil and `beth_wire` aligned at the feet. Check the silhouette during motion and fracture. Test the offline fallback separately from hosted video.
+
+## Environmental events and sound
+
+Use the Half-Life 2 approach to staging. The player crosses a threshold, hears a cue, sees a physical response and can inspect what changed. Let the player miss optional details. Preserve control during ordinary exploration. Reserve forced looks for authored beats such as the Hall impact.
+
+Use `K.once` for single events, `K.tween` for timed changes and `K.did` to prevent a late animation from undoing a later state. Check the room, height and approach direction. Decide what should persist on backtracking, reload and a new loop. Keep required clues visible with audio muted.
+
+The soundscape moves from snow crunch and distant organ to relay contacts, low motor resonance, tape hiss and electrical interference. Silence before Beth is part of the timing. Water impacts use varied filtered noise with a soft tail and distance attenuation. Avoid the old descending sine chirp. Reuse the noise buffer, honour the voice cap and test overlapping events on phone speakers.
+
+## v48 progress and next passes
+
+The rotor, Hall equipment, iPhone focus guard, shrine guidance, descent flights and material pass are implemented. The new foundry geometry lives in procedural defaults. The hand-edited Blender files remain untouched. A physical iPhone retest is still needed to identify the original zoom failure.
+
+1. Walk an uninterrupted loop through B-SIDE, reload and descend again. Record the mains, both shrine aisles, stair, server and return views. Capture frame times, hitches, draw calls and triangles with Debug at matching PSX settings before further art changes.
+2. Walk down and back up each side flight on a phone. Inspect the tread edges at 200 pixels, the view through the parapets, and the path around each fallen CRT.
+3. Check fan resonance on phone speakers and the ground drift on the approach in portrait and landscape.
+4. Review the sitter’s pose and Beth’s veil, hands and wire alignment at 300 and 200 pixels. Keep the reveal and fracture timing.
+5. Compare rack 07 before and after a full B-SIDE loop. Verify a quick pass, backtracking and reduced motion. Preserve first-run behaviour, puzzle solutions and escape routes.
+
+## Release checklist
+
+v47 passed targeted Chromium checks for local and hosted entry, movement, camera targeting, opposite rotor motion, all shutter rows, meter picking and mains activation. Direct placement and simulated ticks covered individual events. A full uninterrupted loop, physical-phone testing and Firefox parity remain open.
+
+- [ ] Re-embed assets. Extract the ZIP into an empty folder. Launch `index.html` directly, from an HTTP root and from a nested path. For local HTTP run `python3 -m http.server 8000 --bind 127.0.0.1` in the project root.
+- [ ] Run three cold starts and one warm reload. Enter with sound and silently. Check desktop and touch input, focus, resize and portrait orientation.
+- [ ] Test iPhone Safari in portrait and landscape. Double-tap and drag, interrupt a touch, background and resume. Check Beth focus stays off, the mains and CRT panels work and zoom remains available outside gameplay. Repeat desktop focus and release.
+- [ ] Test the shrine muted, including underload, overload, success, reduced motion and restored progression. Verify both routes behind the shrine and channel 7.
+- [ ] Recheck the v42 repairs. Block a font, deny audio startup and separately block `js/world.js`. Fonts should fall back, play should continue silently, and restoring the script then pressing Retry should recover. Log the browser, URL, last stage and first error on failure. The original reported stall had no confirmed single cause.
+- [ ] Walk through the entrance, turn back and re-enter. Run the entire route without teleporting. Check saved progression and the second visit separately.
+- [ ] Pan across the snow, screens and dark water. Check for crawling dither, clipping, soft glyphs, flashing edges, lost shadows or black frames. Compare Chromium, Firefox and a physical phone.
+- [ ] Save matching screenshots and performance readings outside the release folder. Keep the last playable ZIP. Record what passed and what remains untested.

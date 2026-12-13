@@ -8,6 +8,7 @@
   const params = new URLSearchParams(location.search);
   const mobile = matchMedia("(pointer: coarse)").matches || Math.min(innerWidth, innerHeight) < 600;
   const canvas = $("#scene");
+  const iphone = /iPhone/i.test(navigator.userAgent) || navigator.platform === "iPhone";
   if (!BABYLON.Engine.isSupported()) { $("#nogl").hidden = false; $("#boot").remove(); return; }
 
   // ---------------- engine + PS1 ----------------
@@ -66,7 +67,16 @@
 
   // ---------------- progress: each room's puzzle opens the way to the next ----------------
   const store = { get() { try { return +localStorage.getItem("beth.solved") || 0; } catch (e) { return 0; } }, set(n) { try { localStorage.setItem("beth.solved", String(n)); } catch (e) {} } };
-  if (params.has("reset")) { store.set(0); try { localStorage.removeItem("beth.been"); } catch (e) {} }      // ?reset: as new, prints and all
+  if (params.has("reset")) {
+    store.set(0);
+    try { localStorage.removeItem("beth.been"); } catch {}
+    try { sessionStorage.removeItem("beth.again"); } catch {}
+    // Consume the reset once so future reloads keep newly earned progress.
+    for (const key of ["reset", "open", "room", "node", "skip"]) params.delete(key);
+    const clean = new URL(location.href);
+    clean.search = params.toString();
+    try { history.replaceState(history.state, "", clean); } catch {}
+  }
   // options kept between visits (MENU > OPTIONS): stick side, the CRT overlay, render height
   const opt = { get(k, d) { try { const v = localStorage.getItem("beth." + k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("beth." + k, v); } catch (e) {} } };
   const cfg = { stick: params.get("stick") || opt.get("stick", "right"), crt: opt.get("crt", "on"), render: opt.get("render", "auto"), dither: +opt.get("dither", 0), damt: +opt.get("damt", 1), bits: +opt.get("bits", 5), weather: opt.get("weather", "snow"), her: params.get("her") || opt.get("her", "wire") };
@@ -78,6 +88,8 @@
   }
   applyCfg();
   const cfgRender = () => cfg.render;
+  let returning = false;
+  try { returning = localStorage.getItem("beth.been") === "1"; } catch {}
   let solved = Math.min(4, store.get());
   if (params.has("open")) solved = 4;
   const startRoom = Math.max(0, Math.min(3, +(params.get("room") || params.get("node") || 0)));
@@ -117,7 +129,7 @@
     let kit = null;
     if (!params.has("nokit") && window.loadKit) { try { kit = await window.loadKit(scene); } catch (e) { console.warn(e); } }
     B.set(0.87, "building rooms");
-    world = window.buildWorld(scene, S, { exportMode: params.has("export"), mobile, kit, solved, onSolve, say: (l) => say(l, 3.5), onSecret: () => openSecret() });
+    world = window.buildWorld(scene, S, { exportMode: params.has("export"), mobile, kit, solved, returning, onSolve, say: (l) => say(l, 3.5), onSecret: () => openSecret() });
     placeAt(startRoom);
     setupDust(); setupBreath(); buildIndex(); applyRender(cfg.render);
     B.set(0.9, "preparing");
@@ -202,6 +214,17 @@
   ["pointerup", "pointercancel", "lostpointercapture"].forEach((ev) => joyEl.addEventListener(ev, (e) => { if (e.pointerId === joy.id) joyUp(); }));
 
   let down = null, lookT = 0;        // lookT: when you last looked round by hand; auto-look waits 1.5 s after it
+  // Safari can interrupt a drag without sending pointerup. Never let a stale
+  // pointer block the next drag. Keep page zoom available outside the game.
+  for (const event of ["pointercancel", "lostpointercapture"]) {
+    canvas.addEventListener(event, e => { if (down?.id === e.pointerId) down = null; });
+  }
+  if (iphone) {
+    // Picking runs on pointerup. Suppress Safari's secondary gesture on this canvas only.
+    for (const event of ["gesturestart", "dblclick", "touchend"]) {
+      canvas.addEventListener(event, e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+    }
+  }
   canvas.addEventListener("pointerdown", (e) => { if (down) return; down = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), lx: e.clientX, ly: e.clientY, moved: 0 }; canvas.setPointerCapture(e.pointerId); });
   canvas.addEventListener("pointermove", (e) => {
     if (!down || e.pointerId !== down.id || !entered || glide) return;
@@ -227,7 +250,20 @@
     keys.add(e.key.toLowerCase()); if (/^(arrow|[wasd])/.test(e.key.toLowerCase())) { e.preventDefault(); letGo(); hideHint(); }
   });
   addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
-  addEventListener("blur", () => keys.clear());
+  function resetFocus() {
+    st.focus = st.fp = null;
+    st.fk = 0;
+  }
+  function releaseInput() {
+    resetFocus();
+    down = null;
+    keys.clear();
+    joyUp();
+  }
+  addEventListener("blur", releaseInput);
+  addEventListener("pageshow", releaseInput);
+  addEventListener("orientationchange", releaseInput);
+  document.addEventListener("visibilitychange", releaseInput);
   addEventListener("resize", () => { setFov(); sizeRender(); if (panel) fitPanel(); });
 
   const letGo = () => (st.focus = null);       // any movement lets go of whatever you leaned in to
@@ -254,6 +290,7 @@
     else if (res.focus) lean(res.focus);
   }
   function lean(f) {          // turn toward it and narrow the view until it fits
+    if (iphone) return;
     if (st.focus && st.focus.key === f.key) { st.focus = null; return; }
     const eye = camera.position, dist = Math.max(0.5, V3.Distance(eye, f.p)), half = Math.atan(f.r / dist), aspect = innerWidth / innerHeight;
     const vf = 2 * (aspect < 1 ? Math.atan(Math.tan(half) / aspect) : half);
@@ -382,6 +419,7 @@
   }
   function closePanel() {
     if (!panel) return;
+    resetFocus();
     panel = null; panelEl.classList.remove("on"); document.body.classList.remove("panel-open"); SOUND.sfx("panelClose");
     setTimeout(() => { if (!panel) panelEl.hidden = true; }, 300);
   }
@@ -421,7 +459,7 @@
   function enter(withSound) {
     if (entered || !booted) return;
     entered = true; leaveIntro();
-    try { if (localStorage.getItem("beth.been") === "1" && room === 0) world.loop(); } catch (e) {}       // been here before: the door shut, your prints in the snow
+    if (returning && room === 0) world.loop();
     if (withSound) SOUND.setDrone(true);
     soundLabel();
     $("#boot").classList.add("gone"); setTimeout(() => $("#boot").remove(), 1600);
@@ -490,10 +528,17 @@
       <h2>How to move</h2>
       <div class="about"><p>${mobile ? "Hold the stick to walk and turn. Drag anywhere else to look round. Tap things." : "W A S D or the arrow keys to walk and turn. Drag to look round. Click things."}</p></div>`;
     $("#sheet-body").innerHTML = `<div class="name">${esc(S.name)}</div>${tabs}
-      <div class="leaf">${menuTab === "band" ? band : menuTab === "rooms" ? `<ul class="rooms">${rooms}</ul>` : options}</div>`;
+      <div class="leaf">${menuTab === "band" ? band : menuTab === "rooms" ? `<ul class="rooms">${rooms}<li><button type="button" data-reset>Reset progress</button></li></ul>` : options}</div>`;
   }
   $("#sheet-body").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
+    if (b.hasAttribute("data-reset")) {
+      if (!window.confirm("Start over in the snow? This clears puzzle progress and B-SIDE return effects. Your settings will stay the same.")) return;
+      const restart = new URL(location.href);
+      restart.searchParams.set("reset", "1");
+      location.replace(restart);
+      return;
+    }
     if (b.dataset.tab) { menuTab = b.dataset.tab; buildIndex(); SOUND.sfx("click"); return; }
     if (b.dataset.opt) { setOpt(b.dataset.opt); SOUND.sfx("click"); return; }
     if (!entered && (b.dataset.room != null || b.dataset.skip != null)) enter(true);      // picking a room from the start menu goes in
@@ -548,8 +593,7 @@
     if (secretEl.hidden && !cut) return;
     secretEl.hidden = true; secretEl.classList.remove("black"); bEl.classList.remove("on"); floodEl.style.opacity = 0;
     // v39 THE RESET. Everything is put back as it was the first time: the page starts again from nothing (progress
-    // cleared), straight to the title's enter (no menu). The only thing left is outside: the door shut, and your own
-    // prints in the snow leading up to it, none coming back (church.js K.loop), on every visit from now on.
+    // cleared), straight to the title. Later visits have prints in the court and a single answering rack.
     if (cut) {
       cut = null; store.set(0);
       try { localStorage.setItem("beth.been", "1"); sessionStorage.setItem("beth.again", "1"); } catch (e) {}
@@ -824,7 +868,10 @@
     if (dbg.on) dbg.mark("world");
     world.update(dt, t, camera.position, room, camera);
     if (dbg.on) dbg.mark("world", 1);
-    if (SOUND.on) SOUND.setDepth(Math.min(1, -P.y / 56));
+    if (SOUND.on) {
+      SOUND.setDepth(Math.min(1, -P.y / 56));
+      SOUND.setMill(FX.mill);
+    }
     if (FX.kick > 0) { st.glitch = Math.max(st.glitch, FX.kick); FX.kick = 0; }
     if (FX.shake > 0) { st.shake = Math.max(st.shake, FX.shake); FX.shake = 0; if (navigator.vibrate) navigator.vibrate([30, 20, 60]); }
     if (FX.hush > 0) { SOUND.hush(FX.hush); FX.hush = 0; }

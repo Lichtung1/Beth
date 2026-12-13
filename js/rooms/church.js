@@ -148,6 +148,59 @@ BETH_ROOM(0, function (K) {
   daisGlow.forEach((h) => (h.rotation.x = Math.PI / 2));
 
   const doorGlow = halo(new C3(0.2, 0.235, 0.24), 2.6, 9, 0, 0.035, 13.2); doorGlow.rotation.x = Math.PI / 2;                                         // daylight through the door, lying on the floor and the drift
+  // Ground drift skims individual treads. Stagger the streamers so the
+  // player sees bare concrete between them, especially in portrait.
+  const quiet = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  const drift = new BABYLON.ParticleSystem("stepDrift", K.mobile ? 24 : 38, scene);
+  drift.emitter = V3.Zero();
+  // Break up the silhouette with thin streaks and a ragged upper edge.
+  const plume = TEX.canvas(64, 32), pg = plume.getContext("2d"), grain = TEX.rng(817);
+  for (let y=0; y<32; y++) {
+    const height = (y-18)/18;
+    const opacity = Math.max(0,1-height*height) * (.48+.52*grain());
+    const offset = 5*grain()+4*Math.sin(y*.32);
+    for (let x=0; x<64; x++) {
+      const edge = Math.max(0,1-Math.abs(x-29-offset)/26);
+      pg.fillStyle = 'rgba(255,255,255,'+opacity*edge*(.66+.34*grain())+')';
+      pg.fillRect(x,y,1,1);
+    }
+  }
+  drift.particleTexture = K.dyn(plume, false);
+  drift.particleTexture.hasAlpha = true;
+  drift.blendMode = BABYLON.ParticleSystem.BLENDMODE_STANDARD;
+  drift.minScaleX = 2.2; drift.maxScaleX = 5.2;
+  drift.minScaleY = .18; drift.maxScaleY = .49;
+  drift.minLifeTime = 3.65; drift.maxLifeTime = 4.1;
+  drift.minEmitPower = 4.6; drift.maxEmitPower = 5.35;
+  drift.direction1.set(1, .005, -.008); drift.direction2.set(1, .016, .008);
+  drift.gravity.set(0, -.044, 0);
+  drift.updateSpeed = 1/60;
+  const ice = a => new BABYLON.Color4(1, 1, 1, a);
+  drift.addColorGradient(0, ice(0));
+  drift.addColorGradient(.28, ice(.88));
+  drift.addColorGradient(.69, ice(.78));
+  drift.addColorGradient(1, ice(0));
+  let windTime = 0, windPass = 0;
+  drift.startPositionFunction = (_, p) => {
+    const i = (windPass*3 + Math.floor(Math.random()*5)) % 10;
+    p.set(-11 + Math.random()*2, LOW+.18*(i+1)+.09+Math.random()*.09, SZ0+.7*(i+.5));
+  };
+  function driftStep(dt, ctx) {
+    const e = ctx.eye;
+    const visible = ctx.room === 0 && e.y > -1 && e.z > -23 && e.z < 3 &&
+      Math.abs(e.x) < SX+4 && K.fx.snow && !quiet?.matches;
+    if (!visible || windTime > 6) {
+      if (drift.isStarted()) { drift.stop(); drift.reset(); }
+      if (!visible) { windTime = 0; return; }
+    }
+    windTime += dt;
+    if (windTime > 12) { windTime = 0; windPass++; }
+    if (windTime < 1.6) {
+      drift.emitRate = (K.mobile ? 14 : 22) * Math.sin(Math.PI*windTime/1.6);
+      if (!drift.isStarted()) drift.start();
+    } else drift.emitRate = 0;
+  }
+
   // flakes blown in through the door: thick in gusts, thin between, dying a few metres down the nave
   const gust = new BABYLON.ParticleSystem("gust", K.mobile ? 90 : 200, scene);
   { const gt = new BABYLON.DynamicTexture("gdot", TEX.dot(), scene, false); gt.hasAlpha = true; gt.update(); gust.particleTexture = gt; }
@@ -182,7 +235,8 @@ BETH_ROOM(0, function (K) {
   K.stair = { NS, RUN, RISE, Y_END, Z_END, y: stepY, z: stepZ };
   K.part("stair", inner);
   const A = (...a) => K.slab("stair", ...a);
-  for (let i = 2; i < NS; i++) K.slab(i < 100 ? "stair" : "descent", -1.3, 1.3, stepY(i + 1) - 0.5, stepY(i + 1), stepZ(i + 1), stepZ(i));
+  // stairwell.js carries the exposed flight from tread 100 onward.
+  for (let i = 2; i < 100; i++) K.slab("stair", -1.3, 1.3, stepY(i + 1) - 0.5, stepY(i + 1), stepZ(i + 1), stepZ(i));
   // the head: a landing where the first two treads were, and two treads down to it from each side and from the back
   A(-OX, OX, HY - 0.5, HY, HZ0 + HT, OZ1);
   for (let r = 1; r <= 2; r++) {
@@ -664,6 +718,7 @@ BETH_ROOM(0, function (K) {
       // v40: no doors: the chapel stands open always (shutStep is not run, and the loop shuts nothing)
       sitStep(dt, ctx);
       const ez = ctx.eye.z, nearDoor = ctx.room === 0 && ez > -14 && ez < 36 && ctx.eye.y > -2;
+      driftStep(dt, ctx);
       gust.emitRate = nearDoor && shutK < 0.5 && K.fx.snow ? (K.mobile ? 22 : 45) * (0.35 + Math.max(0, Math.sin(t * 0.43) + Math.sin(t * 1.13) * 0.6) * 1.1) : 0;
       if (looped && (doorK > 0 || (ez > 3.2 && ctx.room === 0 && ctx.eye.y > -1))) { if (!doorK) K.sfx("stone"); doorK = Math.min(1, doorK + dt / 3.2); setDoor(doorK); if (doorK >= 1) { looped = false; doorLeaves.forEach((m) => m.setEnabled(false)); } }
       if (K.fx.snow !== snowWas) { snowWas = K.fx.snow; if (snowWas) snow.diffuseColor.set(0.96, 0.98, 1); else snow.diffuseColor.set(0.4, 0.43, 0.48); }      // FOG: the white ground goes to bare wet concrete
