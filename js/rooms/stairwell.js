@@ -38,8 +38,14 @@ BETH_ROOM(1, function (K) {
     T(a,a+1,SF-1,-47.8,-21.55,-3.95);T(a,a+1,-30.2,CEIL,-21.55,-3.95);
   }
   T(-13, 13, SF - 1, CEIL, Z0, Z0 + 1);
-  T(-13, -3, SF - 1, CEIL, 20, 21); T(3, 13, SF - 1, CEIL, 20, 21); T(-3, 3, -51, CEIL, 20, 21);
-  T(-13, 13, SF - 1, SF, Z0, Z1);
+  // The reverse of this wall closes the Reliquary even when the Descent is culled.
+  K.part("relPartition", wallM);
+  const partition = (...a) => K.slab("relPartition", ...a, 4);
+  partition(-13, -3, SF - 1, CEIL, 20, Z1);
+  partition(3, 13, SF - 1, CEIL, 20, Z1);
+  partition(-3, 3, -51, CEIL, 20, Z1);
+  partition(-3, 3, SF - 1, SF, 20, Z1);
+  T(-13, 13, SF - 1, SF, Z0, 20);
   // ceiling: a slot along the back wall, and the strip the altar stair comes down through
   T(-13, 13, CEIL, CEIL + 1, Z0 + 1.9, -4.8); T(-13, -1.8, CEIL, CEIL + 1, -4.8, 6); T(1.8, 13, CEIL, CEIL + 1, -4.8, 6); T(-13, 13, CEIL, CEIL + 1, 6, Z1);
 
@@ -417,27 +423,32 @@ BETH_ROOM(1, function (K) {
   // ---------------- the congregation: monitors hung through the void ----------------
   // The TV from blender/kit.blend (crt_body, crt_glass), 28 of them, each on its own cable from the ceiling, turned in
   // to the axis and back up the way you come. They hang a little askew and turn and sway on their cables, slowly,
-  // one or two more than the rest. Most are dead glass; about a third still show something (snow, now and then the
+  // one or two more than the rest. Two per row still show something (snow, now and then the
   // mark), one picture per band, and the bands go out rank by rank behind you as before. Instanced: a few draw calls.
   const HR = TEX.rng(203), hung = [], kitCRT = K.kit && K.kit.crt && K.kit.crt.crt_body && K.kit.crt.crt_glass;
   const bandC = [0, 1, 2].map(() => TEX.canvas(48, 36)), bandT = bandC.map((c) => { const t = K.dyn(c); if (kitCRT) { t.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; t.vScale = -1; } return t; });
   const bandM = bandT.map((t, k) => { const m = K.glow("hung" + k, C3.Black()); m.emissiveTexture = t; m.fogEnabled = false; m.backFaceCulling = false; return m; });
   const deadGlassM = K.mat("hungDead", { color: new C3(0.015, 0.02, 0.026), spec: new C3(0.55, 0.6, 0.7), pow: 80 });
   const srcBody = kitCRT ? K.kit.crt.crt_body.clone("hungBody") : K.box(null, 1.2, 0.95, 1.0, 0, 0, 0);
-  srcBody.setEnabled(true); srcBody.rotationQuaternion = null; srcBody.material = K.dark; srcBody.isPickable = false; srcBody.position.set(0, -500, 0);
+  srcBody.setEnabled(true); srcBody.rotationQuaternion = null; srcBody.material = K.receiver || K.dark; srcBody.isPickable = false; srcBody.position.set(0, -500, 0);
   const srcGlass = [...bandM, deadGlassM].map((m, k) => {
     const g = kitCRT ? K.kit.crt.crt_glass.clone("hungGlass" + k) : mesh.CreatePlane("hungGlass" + k, { width: 0.96, height: 0.72, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
     g.setEnabled(true); g.rotationQuaternion = null; g.material = m; g.isPickable = false; g.position.set(0, -500, 0); if (!kitCRT) g.bakeTransformIntoVertices(BABYLON.Matrix.Translation(0, 0, -0.51));
     return g;
   });
+  let pewScreen, feed, nextFeed = 0;
   const srcCable = K.box(null, 0.045, 1, 0.045, 0, 0, 0); srcCable.material = K.dark; srcCable.isPickable = false; srcCable.position.set(0, -500, 0);
   for (let n = 0; n < 7; n++) for (let q = 0; q < 4; q++) {      // two ranks a side, seven deep, stepping down toward the door like lamps hung down a nave
     const side = q < 2 ? -1 : 1, outer = q % 2, z = -16 + n * 5.5, x = side * (outer ? 10.3 : 7.1), y = (outer ? -34.2 : -37) - n * 1.85, sc = outer ? 1.0 : 1.3;
-    const aim = Math.atan2(-x, -6), band = n < 2 ? 0 : n < 5 ? 1 : 2, alive = HR() < 0.36;
+    const aim = Math.atan2(-x, -6), band = n < 2 ? 0 : n < 5 ? 1 : 2, alive = outer === ((n + (side > 0 ? 1 : 0)) % 2);
     const pivot = new BABYLON.TransformNode("hungP", scene); pivot.position.set(x, CEIL, z);
     const body = srcBody.createInstance("hb"); body.parent = pivot; body.position.set(0, y - CEIL, 0); body.scaling.setAll(sc);
     body.rotation.set((HR() - 0.5) * 0.22, aim + Math.PI + (HR() - 0.5) * 0.3, (HR() - 0.5) * 0.18 + (n % 3 === 0 && outer ? 0.45 : 0));    // askew; now and then one hangs by a corner
-    const glass = srcGlass[alive ? band : 3].createInstance("hg"); glass.parent = body;
+    // One live chapel feed replaces an inner set after B-SIDE.
+    const returning = K.pewView && n===1 && q===2;
+    const glass = returning ? srcGlass[0].clone("pewScreen") : srcGlass[alive ? band : 3].createInstance("hg");
+    glass.parent = body; glass.position.set(0,0,0);
+    if (returning) pewScreen = glass;
     const top = y + 0.5 * sc, cable = srcCable.createInstance("hc"); cable.parent = pivot; cable.scaling.y = CEIL - top; cable.position.set(0, (top - CEIL) / 2, 0);
     // Only sets in the two rotor wakes respond. Keep the cable anchored and
     // let glass, body and cable swing together as one suspended load.
@@ -450,11 +461,13 @@ BETH_ROOM(1, function (K) {
     const g = bandC[k].getContext("2d"), W = 48, H = 36;
     g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
     if (live > 0.03) {
-      const br = live * (0.55 + Math.sin(t * 0.7 + k) * 0.15) * (Math.random() < 0.05 ? 0.3 : 1);
-      g.fillStyle = `rgb(${(14 * br) | 0},${(18 * br) | 0},${(28 * br) | 0})`; g.fillRect(0, 0, W, H);
+      const br = live * (reduced?.matches ? .75 : .83 + Math.sin(t * .7 + k) * .13);
+      g.fillStyle = `rgb(${(32 * br) | 0},${(43 * br) | 0},${(61 * br) | 0})`; g.fillRect(0, 0, W, H);
       for (let i = 0; i < 70; i++) { const v = (90 + Math.random() * 110) * br; g.fillStyle = `rgb(${v * 0.8 | 0},${v * 0.88 | 0},${v | 0})`; g.fillRect((Math.random() * W) | 0, (Math.random() * H) | 0, 1, 1); }
       if (((t * 0.25 + k * 1.7) | 0) % 5 === 0) { g.fillStyle = `rgba(220,230,255,${0.7 * br})`; g.fillRect(23, 6, 2, 22); g.fillRect(18, 20, 12, 2); }      // the mark
-      const ry = (t * 9 + k * 13) % (H + 10) - 5; g.fillStyle = `rgba(170,185,220,${0.12 * br})`; g.fillRect(0, ry, W, 3);
+      g.fillStyle = "rgba(0,0,0,.32)";
+      for (let row=1;row<H;row+=3) g.fillRect(0,row,W,1);
+      const ry = reduced?.matches ? 18 : (t * 9 + k * 13) % (H + 10) - 5; g.fillStyle = `rgba(170,185,220,${0.12 * br})`; g.fillRect(0, ry, W, 3);
     }
     bandT[k].update();
   }
@@ -468,7 +481,9 @@ BETH_ROOM(1, function (K) {
   // THE ONES THAT FALL. Over the foot of each side flight one more monitor hangs on its single cable, low, right over
   // where you are about to walk, its glass alive and turned up the stair at you. When you are a few steps above it the
   // cable parts: a spark, and it comes down on landing B in front of you and breaks. It lies there; you go round it.
-  const fallGlassM = glowM("fallGlass", TUBE);
+  // Keep the breakaway pair brightest, with the same rolling signal on the glass.
+  const fallGlassM = glowM("fallGlass", new C3(.22,.29,.4));
+  fallGlassM.emissiveTexture = bandT[2];
   const fallers = [-1, 1].map((s) => {
     const x = s * 3.95, z = ZB + 2.2, y = YB + 3.7;
     let body, gl;
@@ -480,7 +495,7 @@ BETH_ROOM(1, function (K) {
       body = K.box(null, 1.35, 1.08, 1.15, 0, 0, 0); body.position.set(x, y, z); body.rotation.set(-0.25, Math.PI, 0);
       gl = plane(1.06, 0.8, 0, 0, 0.59, fallGlassM, 0, Math.PI); gl.parent = body;
     }
-    body.material = K.dark; body.isPickable = false;
+    body.material = K.receiver || K.dark; body.isPickable = false;
     const cable = K.box(null, 0.06, CEIL - (y + 0.55), 0.06, x, (CEIL + y + 0.55) / 2, z); cable.material = K.dark; cable.isPickable = false;
     const h = halo(new C3(0.1, 0.12, 0.19), 3, 2.4, x, y + 0.2, z - 0.8, true);
     return { s, x, y, z, body, gl, cable, h, state: 0 };
@@ -513,7 +528,24 @@ BETH_ROOM(1, function (K) {
     },
     panels: {},
     lights(merged) {
-      const inc = [merged.descent, merged.mass, merged.flight, merged.stacks, ...leaves, ...ribs, ...hungMeshes, ...fallers.map((f) => f.body), ...fallers.map((f) => f.cable)].filter(Boolean);
+      if (pewScreen) {
+        const eye = new BABYLON.FreeCamera("naveMonitor",new V3(1.25,2.12,16.08),scene);
+        eye.layerMask = 0x10000001;
+        eye.minZ = .12; eye.maxZ = 36; eye.fov = .94;
+        eye.setTarget(new V3(2.53,.99,18.5));
+        feed = new BABYLON.RenderTargetTexture("pewFeed",{width:96,height:72},scene,false,false,
+          BABYLON.Engine.TEXTURETYPE_UNSIGNED_BYTE,false,BABYLON.Texture.NEAREST_SAMPLINGMODE);
+        feed.activeCamera = eye;
+        if (kitCRT) { feed.vScale = -1; feed.vOffset = 1; }
+        feed.renderList = K.pewView(merged);
+        feed.renderParticles = false;
+        feed.refreshRate = 0;
+        scene.customRenderTargets.push(feed);
+        const tv = K.glow("pewPicture",C3.Black());
+        tv.fogEnabled = false; tv.backFaceCulling = false; tv.emissiveTexture = feed;
+        pewScreen.material = tv;
+      }
+      const inc = [merged.descent, merged.relPartition, merged.mass, merged.flight, merged.stacks, ...leaves, ...ribs, ...hungMeshes, ...fallers.map((f) => f.body), ...fallers.map((f) => f.cable)].filter(Boolean);
       K.hemi("dHemi", new C3(0.1, 0.13, 0.22), new C3(0.03, 0.04, 0.06), 0.8, inc);
       slotL = new BABYLON.PointLight("dSlot", new V3(0, CEIL - 2.5, Z0 + 4), scene);
       slotL.diffuse = COLD; slotL.specular = COLD; slotL.range = 46; slotL.includedOnlyMeshes = inc;
@@ -540,6 +572,14 @@ BETH_ROOM(1, function (K) {
         return;
       }
       fallStep(dt, t, e);
+      if (feed) {
+        // Refresh this small, five-mesh view only while the tube is in sight.
+        feed.level = 2.55*a;
+        if (a>.04 && t>=nextFeed && ctx.camera.isInFrustum(pewScreen)) {
+          nextFeed=t+(K.mobile ? .5 : .33);
+          feed.resetRefreshCounter();
+        }
+      }
       { const on = Math.abs(e.y - 1.65 - YA) < 0.6 && e.z < ZA - 0.4 ? 1 : 0; if (on && !camYou) { visitorTime=t; K.sfx("static"); K.fx.kick = Math.max(K.fx.kick, 0.08); } camYou = on; youX = e.x; youZ = e.z; }
       const y = ctx.eye.y - 1.65, k = Math.min(1, dt * 1.2);
       // A distant joint gives way across the CRT beam on the first descent.
@@ -579,6 +619,7 @@ BETH_ROOM(1, function (K) {
       }
       const range = Math.hypot(13.35 - Math.abs(e.x), e.y + 39, e.z + 12.75);
       K.fx.mill = smooth(0, 1, (20 - range)/10) * (.86 + .14*Math.sin(beat+.81));
+      K.once("rackWinding", e.y<SF+2.3 && e.z>7.9 && e.z<9.5, () => K.sfx("winding"));
       mistStep(dt, t); rackStep(dt, t); screenShaft.dim = flick * 0.9 + 0.1 * bigK;
       const breathe = 0.9 + Math.sin(t * 0.9) * 0.1; doorL.intensity = 1.1 * breathe; doorH.visibility = breathe; lit(lineM, 0.6 + breathe * 0.4);
       // on the floor: each row of the stacks loses its lamps as you pass it. Behind you there is nothing left on.

@@ -78,7 +78,7 @@ BETH_ROOM(2, function (K) {
   const crtM = K.glow("crtM", C3.Black()); crtM.emissiveTexture = crtT; crtM.backFaceCulling = false;
   const miniC = TEX.canvas(32, 24), miniT = new BABYLON.DynamicTexture("miniT", miniC, scene, false, BABYLON.Texture.NEAREST_SAMPLINGMODE);
   const miniM = K.glow("miniM", C3.Black()); miniM.emissiveTexture = miniT; miniM.backFaceCulling = false;
-  const receiver = K.mat("receiver enamel", {color:new C3(.31,.34,.4),spec:new C3(.21,.24,.27)});
+  const receiver = K.receiver || K.mat("receiver enamel", {color:new C3(.31,.34,.4),spec:new C3(.21,.24,.27)});
   const hasKit = K.kit && K.kit.crt && K.kit.crt.crt_body && K.kit.crt.crt_glass, bodies = [];
   if (hasKit) [crtT, miniT].forEach((t) => { t.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; t.vScale = -1; });
   function mkCRT(pos, sc, ry, glassM, tap) {
@@ -91,18 +91,19 @@ BETH_ROOM(2, function (K) {
       glass = mesh.CreatePlane("crtGlass", { width: 1.0 * sc, height: 0.73 * sc }, scene); glass.parent = body; glass.position.set(0, 0, -0.51 * sc);
     }
     body.material = receiver; glass.material = glassM; bodies.push(body);
-    if (tap) { const live = { live: () => power }; K.tap(body, "crt", live); K.tap(glass, "crt", live); }      // v40: not touchable (no ring, no TAP) until it has power else body.isPickable = glass.isPickable = false;
+    if (tap) { const live = { live: () => power }; K.tap(body, "crt", live); K.tap(glass, "crt", live); }
+    else body.isPickable = glass.isPickable = false;
     return body;
   }
   const crtBody = mkCRT(crtPos, 1.3, 0, crtM, true);
   [-1, 1].forEach((sx) => {
-    mkCRT(new V3(sx * 1.72, F + 0.7 + 0.47 * 0.8, 37.5), 0.8, sx * 0.22, miniM);
-    mkCRT(new V3(sx * 1.66, F + 0.7 + 0.94 * 0.8 + 0.47 * 0.55, 37.62), 0.55, sx * -0.12, miniM);
-    mkCRT(new V3(sx * 2.66, F + 0.35 + 0.47 * 0.5, 37.15), 0.5, sx * 0.4, miniM);
+    mkCRT(new V3(sx * 1.72, F + 0.7 + 0.47 * 0.8, 37.56), 0.8, sx * 0.085, miniM);
+    mkCRT(new V3(sx * 1.72, F + 1.50 + 0.47 * 0.5, 37.48), 0.5, sx * -0.10, miniM);
+    mkCRT(new V3(sx * 2.71, F + 0.35 + 0.47 * 0.5, 36.96), 0.5, sx * 0.12, miniM);
   });
   for(const s of [-1,1]){
     mkCRT(new V3(s*1.71,F+2.69+.47*.65,37.59),.65,s*.16,miniM);
-    mkCRT(new V3(s*2.59,F+.82+.47*.43,37.22),.43,-s*.13,miniM);
+    mkCRT(new V3(s*2.71,F+.805+.47*.43,36.99),.43,-s*.13,miniM);
   }
   const crtH = K.halo(new C3(0.07, 0.3, 0.16), 1, true); crtH.scaling.set(7, 5, 1); crtH.position.set(0, crtPos.y, 37.2); crtH.visibility = 0;
 
@@ -408,7 +409,7 @@ BETH_ROOM(2, function (K) {
     drawMini(t);
     if (!power && crtFlash <= 0) {
       g.fillStyle = "#101a26"; g.fillRect(0, 0, w, h);
-      g.fillStyle = "rgba(150,170,195,0.18)"; g.beginPath(); g.ellipse(86, 24, 30, 12, -0.4, 0, 7); g.fill();
+      g.fillStyle = "rgba(150,170,195,0.18)"; g.beginPath(); g.moveTo(75,4); g.lineTo(106,4); g.lineTo(68,14); g.lineTo(55,14); g.fill();
       crtT.update(); return;
     }
     const n = litCount(), kind = crtFlash > 0 ? "static" : chanByCount[n];
@@ -551,7 +552,14 @@ BETH_ROOM(2, function (K) {
     panels: { mains, crt },
     lights(merged) {
       mountingScars(merged.rel);
-      const meshes = [merged.rel, merged.relMass, ...candles.map((c) => c.c), ...mParts, shutter, ...treads, ...bodies].filter(Boolean);
+      const capitals = scene.getMeshByName("Choir • corbels");
+      if (capitals) {
+        const concrete = relMass.clone("pier returns");
+        concrete.backFaceCulling = false;
+        concrete.twoSidedLighting = true;
+        capitals.material = concrete;
+      }
+      const meshes = [merged.rel, merged.relMass, merged.relPartition, capitals, ...candles.map((c) => c.c), ...mParts, shutter, ...treads, ...bodies].filter(Boolean);
       h3 = K.hemi("h3", new C3(0.24, 0.3, 0.46), new C3(0.08, 0.1, 0.15), 1.15, meshes);
       wellL = new BABYLON.SpotLight("well", new V3(0, -39, 33), new V3(0, -1, 0.1), 1.25, 2, scene);
       wellL.intensity = 3.2; wellL.range = 30; wellL.diffuse = new C3(0.8, 0.88, 1); wellL.specular = new C3(0.8, 0.88, 1); wellL.includedOnlyMeshes = meshes;

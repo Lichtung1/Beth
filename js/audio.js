@@ -137,6 +137,10 @@
       const osc = (type, f, f2, a, d, peak) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + a + d); env(g, a, d, peak); o.connect(g); g.connect(out); o.start(t0); o.stop(t0 + a + d + 0.05); };
       const noise = (a, d, peak, type, freq, q) => { const n = ctx.createBufferSource(); n.buffer = noiseBuf; n.loop = true; const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q || 0.7; const g = ctx.createGain(); env(g, a, d, peak); n.connect(f); f.connect(g); g.connect(out); n.start(t0, name === "drip" ? Math.random() * 1.8 : 0); n.stop(t0 + a + d + 0.1); };
       ({
+        // Sparse building noises share the existing reverb and voice cap.
+        settle: () => { noise(.018,.32,.035,"bandpass",920,2); noise(.09,2.1,.067,"lowpass",185); osc("sine",86,54,.025,1.6,.052); },
+        winding: () => { osc("sine",100,99,.6,2.7,.041); osc("sine",201,198,.8,2.2,.017); noise(.45,1.8,.012,"bandpass",640,5); },
+        strain: () => { osc("sine",72,39,.27,2.4,.085); noise(.17,1.8,.08,"bandpass",124,3); noise(.014,.36,.028,"bandpass",465,5); },
         step:   () => noise(0.01, 0.5, 0.08, "lowpass", 300),
         stone:  () => { osc("sine", 70, 40, 0.02, 1.2, 0.35); noise(0.05, 1.0, 0.12, "lowpass", 220); },
         creak:  () => { noise(0.04, 0.7, 0.05, "bandpass", 340, 7); osc("sawtooth", 88, 74, 0.06, 0.6, 0.012); noise(0.01, 0.12, 0.02, "bandpass", 1300, 3); },   // old wood taking a weight, far off

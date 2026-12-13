@@ -139,7 +139,7 @@ BETH_ROOM(0, function (K) {
   N(-8, -1.6, 0, 16, 44, 45); N(1.6, 8, 0, 16, 44, 45);
   N(-1.6, -0.2, 0, 5.6, 44, 45); N(0.2, 1.6, 0, 5.6, 44, 45); N(-1.6, -0.2, 6, 16, 44, 45); N(0.2, 1.6, 6, 16, 44, 45);
   N(-0.2, 0.2, 0, 4, 44, 45); N(-0.2, 0.2, 13, 16, 44, 45);
-  glowPlane(4, 10, 0, 8.5, 45.4);
+  const crossSlot = glowPlane(4, 10, 0, 8.5, 45.4);
   const crossH = [halo(new C3(0.42, 0.48, 0.62), 2.6, 13, 0, 8.5, 43.9), halo(new C3(0.42, 0.48, 0.62), 6.5, 2.6, 0, 5.8, 43.88)];
   // its light lying down the floor
   const streak = (sx, sy, y, z, c) => (halo(c, sx, sy, 0, y, z).rotation.x = Math.PI / 2);
@@ -380,20 +380,59 @@ BETH_ROOM(0, function (K) {
   // made of cable conduit: ranks of pipe in a centre stack and two towers, every pipe fed by a cable, the cables
   // gathered and dropped down the wall into the floor. Dead until the code goes in; then one low note, dust off
   // the pipes, the mouths lit cold, and the floor opens (sound(), below).
-  K.part("organ", K.mat("organPipe", { color: new C3(0.5, 0.56, 0.68), spec: new C3(0.85, 0.9, 1), pow: 70 }));
+  // Rolled zinc. Long streaks follow the tubes, solder bands wrap the
+  // circumference. Four finishes share one small nearest-sampled texture.
+  const zinc = TEX.canvas(128,128), metal = zinc.getContext("2d"), patina = TEX.rng(613);
+  for (let x=0; x<128; x++) {
+    const seam = x%32, streak = patina()*36 - (seam < 2 ? 65 : 0);
+    for (let y=0; y<128; y++) {
+      const shade = 128+streak+patina()*29+26*Math.cos(seam*.39)-Math.max(0,y-99)*1.7;
+      metal.fillStyle = `rgb(${shade*.92},${shade*.97},${shade})`;
+      metal.fillRect(x,y,1,1);
+    }
+  }
+  for (const y of [3,34,89,119]) {
+    metal.fillStyle="#303743"; metal.fillRect(0,y,128,3);
+    metal.fillStyle="#afb8c0"; metal.fillRect(0,y,128,1);
+    for (let x=2;x<128;x+=6) { metal.fillStyle="#727e8d"; metal.fillRect(x,y+1,1,1); }
+  }
+  K.part("pipeRanks", K.mat("organPipe", { tex:zinc, color:new C3(.68,.73,.83), spec:new C3(.56,.62,.7), pow:42 }));
+  const chest = K.mat("windChest", {spec:new C3(.16,.18,.24)});
+  chest.diffuseTexture = K.equipment;
+  K.part("windChests",chest);
+  function grille(x,y,z,width,height) {
+    const m=K.box(null,width,height,.38,x,y,z), p=m.getVerticesData("position"), uv=[];
+    for (let j=0;j<p.length;j+=3) {
+      const u=.5+p[j]/width,v=.5-p[j+1]/height;
+      uv.push((136.5+117*u)/512,1-(36.5+17*v)/256);
+    }
+    m.setVerticesData("uv",uv); K.put("windChests",m);
+  }
+  for (const side of [-1,1]) {
+    grille(side*4.7,9.04,12.25,2.52,.52);
+    // Cast legs land on the loft behind the solid parapet.
+    for (const offset of [-.54,.54]) K.box("pew",.26,.59,.34,side*(2.75+offset),8.19,12.9);
+    grille(side*2.75,8.68,12.9,1.55,.42);
+  }
+  grille(0,8.75,13.45,3.16,.5);
   N(-7.2, 7.2, 7.3, 7.9, 10, 13.4); N(-6.2, 6.2, 6.8, 7.3, 10, 12.3); N(-2.6, 2.6, 7.3, 7.9, 13.4, 14.5); N(-1.9, 1.9, 6.8, 7.3, 12.3, 13.7);   // the loft and its prow
   N(-7.2, -2.6, 7.9, 8.7, 13.15, 13.4); N(2.6, 7.2, 7.9, 8.7, 13.15, 13.4); N(-2.6, 2.6, 7.9, 8.5, 14.25, 14.5);                               // parapets
   N(-5.9, -3.5, 7.9, 9.3, 10.6, 12.2); N(3.5, 5.9, 7.9, 9.3, 10.6, 12.2); N(-1.5, 1.5, 7.9, 9.0, 11.2, 13.4);                                  // wind chests
   const mouthM = K.glow("organMouth", new C3(0.8, 0.88, 1)); mouthM.alpha = 0; mouthM.fogEnabled = false;
+  K.part("pipeMouths",mouthM);
   const pipe = (x, z, y0, h, d) => {
-    const c = mesh.CreateCylinder("pipe", { height: h, diameter: d, tessellation: 7 }, scene); c.position.set(x, y0 + h / 2, z); K.put("organ", c);
-    const m = mesh.CreatePlane("mouth", { width: d * 0.62, height: 0.09 + d * 0.25 }, scene); m.position.set(x, y0 + 0.5 + d, z + d / 2 + 0.012); m.rotation.y = Math.PI; m.material = mouthM; m.isPickable = false;
+    h = Math.min(h,15.86-y0);
+    const c = mesh.CreateCylinder("pipe", { height: h, diameter: d, tessellation: 7 }, scene); c.position.set(x, y0 + h / 2, z);
+    const uv = c.getVerticesData("uv"), bank = Math.floor(patina()*4);
+    for (let j=0;j<uv.length;j+=2) uv[j]=(bank+uv[j])/4;
+    c.setVerticesData("uv",uv); K.put("pipeRanks",c);
+    const m = mesh.CreatePlane("mouth", { width: d * 0.62, height: 0.09 + d * 0.25 }, scene); m.position.set(x, y0 + 0.5 + d, z + d / 2 + 0.012); m.rotation.y = Math.PI; K.put("pipeMouths",m);
     K.put("pew", K.box(null, d * 0.7, 0.05, 0.03, x, y0 + 0.42 + d, z + d / 2));                                                              // the lip under the mouth
   };
   [-4.7, 4.7].forEach((cx) => { for (let k = -3; k <= 3; k++) pipe(cx + k * 0.33, 12.25 + (k % 2 ? 0.04 : 0), 9.3, 6.9 - Math.abs(k) * 0.72, 0.28); for (let k = -2; k <= 2; k++) pipe(cx + k * 0.42, 11.75, 9.3, 7.5 - Math.abs(k) * 0.3, 0.2); });
   for (let k = -4; k <= 4; k++) pipe(k * 0.34, 13.45, 9.0, 3.4 + Math.abs(k) * 0.42, 0.26);                                                    // centre: a V, tallest at its edges
   for (let k = -3; k <= 3; k++) pipe(k * 0.42, 12.9, 9.0, 7.7 - Math.abs(k) * 0.55, 0.34);
-  [-1, 1].forEach((s) => { for (let k = 0; k < 6; k++) pipe(s * (2.05 + k * 0.27), 12.9, 7.9, 2.2 + k * 0.38, 0.17); });                        // low ranks between
+  [-1, 1].forEach((s) => { for (let k = 0; k < 6; k++) pipe(s * (2.05 + k * 0.27), 12.9, 8.89, 1.21 + k * 0.38, 0.17); });                        // low ranks between
   // its cables: off the back of each tower, over the loft's end and down the entry wall into a box in the floor
   [-1, 1].forEach((s) => {
     for (let k = 0; k < 5; k++) {
@@ -478,7 +517,8 @@ BETH_ROOM(0, function (K) {
       const run=sat(1-joint/.56), length=run*(1.6+32*damp);
       for(let j=0;j<256;j++){
         const y=(1-j/256-.04)*16/.92, o=(j*512+i)*4;
-        const rib=Math.abs(((z-11.95+.29*(y-6))%6+6)%6-3);
+        const projected=z+.21*(y-6);
+        const rib=Math.abs(projected-(18.3+4*Math.max(0,Math.min(5,Math.round((projected-18.3)/4)))));
         const shadow=sat((1.06-rib)*6)*sat((y+1)/4);
         const base=sat(1-y/1.55), eave=sat(1-Math.abs(y-6)/2.6);
         const k=i<8?1:(1-.38*shadow)*(1-.35*eave)*(1-(.55+damp)*base)
@@ -548,6 +588,17 @@ BETH_ROOM(0, function (K) {
   else { sitter = BABYLON.MeshBuilder.CreateBox("sitterM", { width: 0.45, height: 0.95, depth: 0.4 }, scene); sitter.position.y = 0.45; sitter.bakeCurrentTransformIntoVertices(); }
   sitter.material = K.mat("sitterCloth", { color: new C3(0.13, 0.14, 0.16), spec: new C3(0.05, 0.05, 0.06), pow: 8 });
   sitter.position.set(SITX, SITY, SITZ); sitter.isPickable = false; sitter.setEnabled(false);
+  // Only the return monitor sees this second sitter. Its layer is outside
+  // the gameplay camera mask, including during warm-up.
+  if (K.opts.returning) K.pewView = merged => {
+    const watcher = sitter.clone("pewWatcher");
+    watcher.position.set(2.53,SITY,benches[1]-.04);
+    watcher.rotation.y = Math.PI;
+    watcher.layerMask = 0x10000000;
+    watcher.material = K.glow("watcherCloth",new C3(.21,.25,.31));
+    watcher.setEnabled(true);
+    return [merged.nave,merged.naveFloor,merged.pewCast,crossSlot,watcher];
+  };
   const sit = { state: 0, seen: 0, away: 0 };                         // 0 not yet, 1 there, 2 gone
   function sitStep(dt, ctx) {
     if (sit.state === 2 || ctx.room !== 0 || open) { if (sit.state === 1) { sit.state = 2; sitter.setEnabled(false); } return; }
@@ -745,7 +796,7 @@ BETH_ROOM(0, function (K) {
       if(merged.nave) wallLight(merged.nave);
       if(merged.naveFloor) rake(merged.naveFloor);
       const out = [merged.church, merged.plaza, ...doorLeaves].filter(Boolean);
-      const inn = [merged.nave, merged.naveFloor, merged.pew, merged.pewCast, merged.stair, merged.organ, altar, sitter, ...termParts, ...leaves].filter(Boolean);
+      const inn = [merged.nave, merged.naveFloor, merged.pew, merged.pewCast, merged.stair, merged.pipeRanks, merged.windChests, altar, sitter, ...termParts, ...leaves].filter(Boolean);
       // outside: dim blue from the sky, a cold rim from the glow behind, a breath of fill so the front has form
       K.hemi("cOut", new C3(0.76, 0.85, 0.85), new C3(0.41, 0.48, 0.51), 1.0, out);
       const rim = new BABYLON.DirectionalLight("cRim", new V3(-0.25, -0.3, -0.92), scene);
@@ -772,6 +823,7 @@ BETH_ROOM(0, function (K) {
       K.once("tremor", open && ctx.eye.y < stepY(46) + 1.65 && ctx.eye.y > CEIL_STAIR && Math.abs(ctx.eye.x) < 1.6 && ctx.eye.z < 30, () => { quakeT = 1.5; K.fx.shake = 0.7; K.sfx("low"); K.sfx("crash"); K.dustFall(0, ctx.eye.y + 0.6, ctx.eye.z - 4.5, 50, 0.9, -1.2); setTimeout(() => K.dustFall(0, ctx.eye.y - 1.2, ctx.eye.z - 9, 40, 0.9, -1.2), 500); });
       // v40: no doors: the chapel stands open always (shutStep is not run, and the loop shuts nothing)
       sitStep(dt, ctx);
+      K.once("loftSettles", !open && ctx.room===0 && ctx.eye.z>22 && ctx.eye.z<25, () => K.sfx("settle"));
       const ez = ctx.eye.z, nearDoor = ctx.room === 0 && ez > -14 && ez < 36 && ctx.eye.y > -2;
       driftStep(dt, ctx);
       gust.emitRate = nearDoor && shutK < 0.5 && K.fx.snow ? (K.mobile ? 22 : 45) * (0.35 + Math.max(0, Math.sin(t * 0.43) + Math.sin(t * 1.13) * 0.6) * 1.1) : 0;

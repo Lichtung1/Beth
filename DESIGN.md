@@ -18,9 +18,9 @@ Keep nearest sampling, Auto 300 → 240 → 200 short-side pixels, 5 bits per ch
 
 On iPhone, skip optional tap-to-focus. Keep puzzle panels, room lenses and authored camera beats. Scope gesture suppression to the gameplay canvas. Preserve browser zoom elsewhere. Release interrupted drags and clear focus on panel close, orientation change or app suspension.
 
-Keyboard and stick turns stop on release. Touch drag uses 2.2 radians per screen width. Preserve precise aiming near the hymnal and mains.
+Phones default to split controls. Left thumb walks, right thumb turns, and MENU sits between them. Inner edges move slowly. Outer edges reach full speed. On phones the walk cap is 3.2 m/s before room pacing. The centre of the forward arrow gives 83% of that speed. Release each axis independently. Keep the floating stick available on either side. Keyboard and stick turns stop on release. Touch drag uses 2.2 radians per screen width. Preserve precise aiming near the hymnal and mains.
 
-Room meshes use Babylon camera layers. Warm all rooms before narrowing the camera mask. Keep the tunnel and moving door visible from both sides. Use the same mask for rendering and picks. Leave puzzles, animation and sound running when a room is hidden.
+Room meshes use Babylon camera layers. Warm all rooms before narrowing the camera mask. Keep the tunnel visible from both sides. The Descent and Reliquary share the moving door and its surrounding wall and sill (relPartition), including beyond Z 29. Use the same mask for rendering and picks. Leave puzzles, animation and sound running when a room is hidden.
 
 ## Where to edit
 
@@ -49,7 +49,7 @@ On approach, the entrance leaves part with stone noise and falling dust. Keep th
 
 **Room 0 · `js/rooms/church.js`**
 
-Clerestory shafts, drifting snow, organ pipes and the lit cross frame the aisle. The floor and wall lightmaps use a second UV set for pew contact shadows, damp concrete and bands of daylight. Preserve enough separation between the terminal, hymn board and background at 200 pixels.
+The six exposed nave spans bear on paired corbels every four metres from Z 18.3 to 38.3. The procedural zinc pipe ranks share one texture and their mouths light as a single mesh. Clerestory shafts, drifting snow, organ pipes and the lit cross frame the aisle. The floor and wall lightmaps use a second UV set for pew contact shadows, damp concrete and bands of daylight. Preserve enough separation between the terminal, hymn board and background at 200 pixels.
 
 - Past the pews, a seated figure can appear behind the player. The reveal depends on turning around. Proximity or a lingering look breaks the light and leaves the pew empty.
 - The hymn board gives **1995**. Enter it at the altar. The organ responds and the floor opens behind the altar. Both sides must lead safely onto the stairs.
@@ -65,9 +65,11 @@ The narrow tunnel releases the player into a deep void. Lights die along the sta
 
 The exposed flight begins at tread 100. The camera leaves the screen at tread 132 and settles on the stairs by 146. The stairwell builds the treads and risers as one mesh. Thick sloping slabs carry the side flights out from the central spine. Continuous concrete caps start where the stair passes below the soffit and frame five openings per side on the upper run and three on each returning flight. Keep the shaft of light on the spine, screen reveal and sightlines into both bays clear. The legacy `mass` override would put stepped barriers back through these openings.
 
+After B-SIDE one inner CRT on the right shows the reversed pew. Its 96 × 72 camera sees five meshes including a sitter on a private layer. Limit refreshes to two per second on phones and three on desktop while the screen is visible and powered.
+
 The eight tread variants in `TEX.treads()` concentrate wear at the lip and leave damp corners by the walls. Keep broad concrete pours and tie holes without fine horizontal ridges. On the equipment atlas, retain the crown oil tracks, inspection marks, cable clamps and bottom strip of mineral deposits shared by the flooded plinths and pier feet.
 
-The Mill adds two recessed, counter-rotating drums behind hanging CRTs. Each turns around its local X axis. Nine broad pitched vanes pass a fixed stepped bearing. Keep one ochre blade per rotor, a worn leading edge and a dark recess. Check both front and oblique views through the hanging screens. The low rumble starts once during descent. The nearest suspended CRTs lean into the aisle as blades pass, and dust moves sideways in the screen beam. Reduced motion skips both added effects. A filtered layer of the drone follows distance to the bays and fades by the server floor. The machinery belongs in peripheral vision. Keep the glass, stair edge and next landing readable. The old `w_descent` shell can cover the openings if its `descent` mesh override is re-enabled.
+The broadcast receiver uses the common equipment atlas for its bezel, speaker grilles and suspension saddles. Preserve the existing maker plate target and status lamp. The Mill adds two recessed, counter-rotating drums behind hanging CRTs. Each turns around its local X axis. Nine broad pitched vanes pass a fixed stepped bearing. Keep one ochre blade per rotor, a worn leading edge and a dark recess. Check both front and oblique views through the hanging screens. The low rumble starts once during descent. The nearest suspended CRTs lean into the aisle as blades pass, and dust moves sideways in the screen beam. Reduced motion skips both added effects. A filtered layer of the drone follows distance to the bays and fades by the server floor. The machinery belongs in peripheral vision. Keep the glass, stair edge and next landing readable. The old `w_descent` shell can cover the openings if its `descent` mesh override is re-enabled.
 
 ## Server Nest
 
@@ -105,7 +107,9 @@ The route stays lit on return, including the lamp across the lintel. Restore the
 
 The flooded nave narrows towards Beth under a cross of daylight. Passing screens wake. Halfway between the third and fourth pairs of pillars (Z = 90.5), the red blade lights run from Beth towards the entrance. All nine pairs reach full brightness within two seconds, before the first skip. Reduced motion fades them together. The water rings, ceiling change and red wash still wait for the threshold. Static builds, drops into silence and gives way to the awakening. Ease walking to 26% of Hall speed at the first swing. Each clamp knocks down one screen. The second impact releases the overhead mechanism, then the ring draws the player forward. The ending leads to B-SIDE and a reload into the snow. The Hall is the payoff, with no additional combination puzzle.
 
-The flooded aisle repeats the Reliquary’s equipment language. Service panels and tide marks sit over the original plinths. Hall CRTs share a separate casing geometry so the shrine keeps its UVs. The six yoke sockets stay overhead when the banded cable head falls. Keep the leads seated through the first lurch and preserve the water impact. The two pendulum plugs rest in recessed sleeves carried by the rear wall. Keep their supports in `socketSupports` because the imported `hallMass` predates the brackets. The cable draws taut for 0.36 seconds before it releases, leaving a dark opening and a little dust. Reduced motion skips the wind-up and dust. Recessed circuit traces run across the far wall behind the sockets.
+As the player passes Z 66, the water briefly reflects the chapel cross. The existing water surface carries the reflection without another camera.
+
+The flooded aisle repeats the Reliquary’s equipment language. Service panels and tide marks sit over the original plinths. All three rooms share the kit CRT casing and its equipment atlas projection. The bowed glass faces local −Z. Parent each suspended glass at local zero. Two sets per row carry the signal before their circuit goes dark. The six yoke sockets stay overhead when the banded cable head falls. Keep the leads seated through the first lurch and preserve the water impact. The two pendulum plugs rest in recessed sleeves carried by the rear wall. Keep their supports in `socketSupports` because the imported `hallMass` predates the brackets. The cable draws taut for 0.36 seconds before it releases, leaving a dark opening and a little dust. Reduced motion skips the wind-up and dust. Recessed circuit traces run across the far wall behind the sockets.
 
 Disable optional Beth focus at the silence before awakening. The pull looks up through 18 m of rising binary. Keep the particle sheet upright with `digT.update(false)` and the cylinder with `flameT.update(true)`.
 
@@ -119,7 +123,7 @@ Use the Half-Life 2 approach to staging. The player crosses a threshold, hears a
 
 Use `K.once` for single events, `K.tween` for timed changes and `K.did` to prevent a late animation from undoing a later state. Check the room, height and approach direction. Decide what should persist on backtracking, reload and a new loop. Keep required clues visible with audio muted.
 
-The soundscape moves from snow crunch and distant organ to relay contacts, low motor resonance, tape hiss and electrical interference. Silence before Beth is part of the timing. Water impacts use varied filtered noise with a soft tail and distance attenuation. Avoid the old descending sine chirp. Reuse the noise buffer, honour the voice cap and test overlapping events on phone speakers.
+The loft settling, transformer winding and distant strain in the Hall each sound once per run. None carries a mandatory clue. The soundscape moves from snow crunch and distant organ to relay contacts, low motor resonance, tape hiss and electrical interference. Silence before Beth is part of the timing. Water impacts use varied filtered noise with a soft tail and distance attenuation. Avoid the old descending sine chirp. Reuse the noise buffer, honour the voice cap and test overlapping events on phone speakers.
 
 ## v48 progress and next passes
 

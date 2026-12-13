@@ -51,6 +51,26 @@
       // normalise facing
       if (name === "crt" && byName.crt_glass && byName.crt_body) {
         if (center([byName.crt_glass]).c.z > center([byName.crt_body]).c.z) turn(meshes, Math.PI);
+        // The bowed glass is an open sheet. Its visible front points down -Z.
+        const glass = byName.crt_glass;
+        if (glass.getVerticesData("normal")[2] > 0) glass.flipFaces(true);
+        // The seven vent strips in the original kit were level over a
+        // tapered case. Seat them on the slope from y=.40 to .28.
+        const body = byName.crt_body, points = body.getVerticesData("position");
+        for (let i=0;i<points.length;i+=3) {
+          const y=points[i+1], z=points[i+2];
+          if (Math.abs(z)<=.201 && y>=.394 && y<=.416)
+            points[i+1] -= .12*(z+.32)/.79;
+        }
+        body.setVerticesData("position",points);
+        for (const m of [glass,body]) {
+          // The mirrored root is gone. Use the same front face as Babylon's
+          // unmirrored meshes, or the hollow case renders inside out.
+          m.sideOrientation = BABYLON.Material.CounterClockWiseSideOrientation;
+          const normals = [];
+          BABYLON.VertexData.ComputeNormals(m.getVerticesData("position"),m.getIndices(),normals);
+          m.setVerticesData("normal",normals);
+        }
       }
       if (name === "fin" && byName.fin) {
         const c0 = center([byName.fin]).c;   // the off-centre axis is the one it sticks out along

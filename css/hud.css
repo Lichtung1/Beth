@@ -277,3 +277,38 @@ body.stick-r #menuhint { right: auto; left: 190px; }
   #sheet.intro { bottom: 0; padding-bottom: calc(var(--b) + 20px); right: 290px; padding-right: 26px; }
   #start { height: auto; border-top: 0; border-left: 1px solid rgba(233,236,240,0.14); background: rgb(11,12,14); }
 }
+
+/* Independent thumb controls. Keep the glass between the pads free for looking. */
+#drive, body.split #joy, body.panel-open #drive { display: none; }
+body.split:not(.panel-open) #drive { display: block; }
+#drive > div {
+  --key: clamp(49px, 14vmin, 67px);
+  display: flex; gap: 2px; position: absolute; bottom: calc(var(--b) + 22px);
+  pointer-events: auto; touch-action: none;
+}
+#walk { flex-direction: column; left: max(20px,env(safe-area-inset-left)); }
+#drive #steer { right: max(16px,env(safe-area-inset-right)); bottom: calc(var(--b) + 42px); }
+#drive button {
+  display: grid; place-items: center; width: var(--key); height: var(--key);
+  background: rgba(8,10,16,.32); border: 1px solid rgba(225,233,245,.34);
+  color: rgba(238,243,255,.82); touch-action: none;
+}
+#walk button { width: calc(var(--key) + 8px); }
+#steer button { height: calc(var(--key) + 8px); }
+#drive button::after {
+  content: ""; width: 12px; height: 12px; transform: rotate(-45deg);
+  border-top: 2px solid; border-right: 2px solid;
+}
+#walk button:last-child::after { transform: rotate(135deg); }
+#steer button:first-child::after { transform: rotate(-135deg); }
+#steer button:last-child::after { transform: rotate(45deg); }
+#drive [data-side="first"] button:first-child, #drive [data-side="last"] button:last-child {
+  color: #10141a; background: rgba(228,236,248,.8); border-color: white;
+}
+body.split #index { left: 50%; right: auto; transform: translateX(-50%); bottom: var(--b); font-size: 18px; font-weight: 500; letter-spacing: .16em; padding: 13px 9px; min-height: 44px; background: rgba(8,10,16,.44); color: var(--ink); }
+body.split #index::before { display: none; }
+body.split #frag { bottom: calc(var(--b) + clamp(145px, 34vmin, 178px)); }
+@media (max-width: 340px) {
+  body.split #index { font-size: 15px; padding-inline: 5px; }
+  #drive #steer { right: 8px; }
+}

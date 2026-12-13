@@ -479,6 +479,31 @@
       : K.dyn(window.bethEquipmentAtlas(), false);
     K.equipment.wrapU = K.equipment.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;
 
+    // One UV projection for every kit receiver. Keep the glass UVs intact.
+    if (K.kit?.crt?.crt_body) {
+      const body = K.kit.crt.crt_body, p = body.getVerticesData("position");
+      const n = body.getVerticesData("normal"), uv = [];
+      const clamp = u => Math.min(1,Math.max(0,u));
+      for (let i=0;i<p.length;i+=3) {
+        const x=p[i], y=p[i+1], z=p[i+2];
+        let rect, u=x/1.22+.5, v=.5-y/.88;
+        if (z>.43 && n[i+2]>.75) {
+          rect=[136,56,118,74]; u=.5-x/.64; v=.5-(y-.04)/.48;
+        } else if (Math.abs(n[i])>.65 && z>-.34) {
+          rect=[260,148,40,60]; u=(z+.32)/.79;
+        } else if (z>-.34 && Math.abs(n[i+1])>.65) {
+          rect=[348,148,156,48]; v=(z+.32)/.79;
+        } else if (z<-.4 && y<-.34) {
+          rect=[120,0,128,22]; v=(-y-.34)/.1;
+        } else rect=[120,0,128,6];
+        const [l,t,w,h]=rect;
+        uv.push((l+.5+(w-1)*clamp(u))/512,1-(t+.5+(h-1)*clamp(v))/256);
+      }
+      body.setVerticesData("uv",uv);
+      K.receiver = K.mat("receiver enamel", {spec:new C3(.22,.24,.28),pow:32});
+      K.receiver.diffuseTexture = K.equipment;
+    }
+
     // ---------------- build the rooms ----------------
     // Tag authored room meshes once. Shared effects spawned later retain
     // Babylon's all-camera mask. Don't change puzzle-controlled enabled flags.
@@ -490,6 +515,7 @@
       return room;
     });
     for (const m of K.relDoor.meshes) m.layerMask = DESCENT | RELIQUARY;
+    partLayers.relPartition = DESCENT | RELIQUARY;
     partLayers.stair = CHAPEL | DESCENT;
     const foundryStep = opts.exportMode ? null : window.installFoundry(K);
     const mergedParts = {};

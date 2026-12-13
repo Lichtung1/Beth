@@ -190,6 +190,27 @@ BETH_ROOM(3, function (K) {
 
   const water = makeWater(scene, "water4", XO * 2, Z1 - Z0, K.mobile ? 1.0 : 0.8, K.waterMat("w4", new C3(0.11, 0.13, 0.17), 0.88));
   water.mesh.position.set(0, WL, (Z0 + Z1) / 2); K.tap(water.mesh, "water"); K.waters.push(water);
+  // A window in the flood with no opening above it. Break the chapel
+  // cross into strips and let the existing wave grid carry the image.
+  const ghost = TEX.canvas(64,128), rg = ghost.getContext("2d"), ripple = TEX.rng(4901);
+  rg.fillStyle = "#000"; rg.fillRect(0,0,64,128);
+  for (let row=6;row<122;row++) {
+    const offset = Math.round((ripple()-.5)*4+Math.sin(row*.29));
+    const arm = row>=78 && row<86;
+    const width = arm ? 43 : 4;
+    rg.fillStyle = "rgba(165,194,227,"+(.26+ripple()*.67)+")";
+    rg.fillRect(32+offset-(width>>1),row,width,1);
+  }
+  const trace = K.dyn(ghost);
+  trace.wrapU = trace.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;
+  trace.coordinatesIndex = 1;
+  const wp = water.mesh.getVerticesData("position"), reflected = [];
+  for (let i=0;i<wp.length;i+=3)
+    reflected.push(.5+wp[i]/5,.5+(wp[i+2]+water.mesh.position.z-74)/10);
+  water.mesh.setVerticesData("uv2",reflected);
+  water.mesh.material.emissiveTexture = trace;
+  trace.level = 0;
+
   [[-8, 60], [6, 72], [-3, 86], [12, 98], [-11, 112], [4, 126], [7, 140], [-6, 158]].forEach(([x, z], i) => K.drip(x, CE - 1, z, 3, 3 + (i % 3)));
 
   const slit = mesh.CreatePlane("slit", { width: 0.35, height: 46 }, scene);
@@ -326,32 +347,7 @@ BETH_ROOM(3, function (K) {
   const enamel = K.mat("hallEnamel", { spec: new C3(.22,.24,.28), pow: 32 });
   enamel.diffuseTexture = K.equipment;
   K.part("socketSupports", enamel);
-  // Project the Hall shells once. Keep the kit geometry shared by the shrine untouched.
-  const casing = kitCRT && K.kit.crt.crt_body.clone("hallCasing");
-  if (casing) {
-    casing.setEnabled(false);
-    casing.makeGeometryUnique();
-    const pos = casing.getVerticesData(BABYLON.VertexBuffer.PositionKind);
-    const normal = casing.getVerticesData(BABYLON.VertexBuffer.NormalKind);
-    const uv = [], clamp = n => Math.max(0, Math.min(1,n));
-    for (let i = 0; i < pos.length; i += 3) {
-      const x = pos[i], y = pos[i+1], z = pos[i+2];
-      const u = clamp(x / 1.22 + .5), v = clamp(.5 - y / .88);
-      let a, b;
-      if (Math.abs(normal[i]) > .7 && z > -.34) {
-        a = 260.5 + 39 * clamp((z + .32) / .79);
-        b = 148.5 + 59 * v;
-      } else if (z < -.4 && y < -.34) {
-        a = 120.5 + 127 * u;
-        b = .5 + 21 * clamp((-y - .34) / .10);
-      } else {
-        a = 120.5 + 127 * u;
-        b = .5 + 5 * v;
-      }
-      uv.push(a / 512, 1 - b / 256);
-    }
-    casing.setVerticesData(BABYLON.VertexBuffer.UVKind, uv);
-  }
+  const casing = kitCRT && K.kit.crt.crt_body;
   function mkScreen(x, y, z, ry, sc, mat) {
     let body, glass;
     if (kitCRT) {
@@ -1000,6 +996,10 @@ BETH_ROOM(3, function (K) {
       if (ctx.room !== 3) return;
       eyeNow.copyFrom(ctx.eye);
       const e = ctx.eye, dx = e.x - beth.position.x, dz = e.z - BZ, dist = Math.hypot(dx, dz);
+      const glint = Math.max(0,1-Math.abs(e.z-66)/6);
+      trace.level = .48*glint*glint*(3-2*glint);
+      if (glint && !reducedMotion?.matches) trace.uOffset = .012*Math.sin(3*t);
+      K.once("hallStrain", e.z>69 && e.z<74 && !awake, () => K.sfx("strain"));
       swingStep(dt, t, ctx.eye.z);
       // what comes down (see above)
       K.once("h_in", e.z > 51.5, () => { K.sfx("low"); K.fx.shake = 0.14; K.dustFall(0, HF + 13, 68, 34, 3, -3); });       // the hall takes your weight

@@ -1,4 +1,4 @@
-/* BETH: walk the chambers (joystick or keys), drag to look, tap things.
+/* BETH: walk the chambers (touch controls or keys), drag to look, tap things.
    Puzzles open as 2D panels with the world blurred behind them.
    PS1 look (low-res render, point-sampled textures, dithered 15-bit colour). */
 (function () {
@@ -76,11 +76,12 @@
     clean.search = params.toString();
     try { history.replaceState(history.state, "", clean); } catch {}
   }
-  // options kept between visits (MENU > OPTIONS): stick side, the CRT overlay, render height
+  // options kept between visits (MENU > OPTIONS): control layout, the CRT overlay, render height
   const opt = { get(k, d) { try { const v = localStorage.getItem("beth." + k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("beth." + k, v); } catch (e) {} } };
-  const cfg = { stick: params.get("stick") || opt.get("stick", "right"), crt: opt.get("crt", "on"), render: opt.get("render", "auto"), dither: +opt.get("dither", 0), damt: +opt.get("damt", 1), bits: +opt.get("bits", 5), weather: opt.get("weather", "snow"), her: params.get("her") || opt.get("her", "wire") };
+  const cfg = { stick: params.get("stick") || opt.get("stick", mobile ? "split" : "right"), crt: opt.get("crt", "on"), render: opt.get("render", "auto"), dither: +opt.get("dither", 0), damt: +opt.get("damt", 1), bits: +opt.get("bits", 5), weather: opt.get("weather", "snow"), her: params.get("her") || opt.get("her", "wire") };
   const DITHERS = ["FINE", "COARSE", "NOISE", "FAT"], DAMTS = [0, 0.5, 1, 2, 4], BITS = [5, 4, 3, 6, 8];
   function applyCfg() {
+    document.body.classList.toggle("split", cfg.stick === "split");
     document.body.classList.toggle("stick-l", cfg.stick === "left"); document.body.classList.toggle("stick-r", cfg.stick !== "left");
     document.body.classList.toggle("crt-off", cfg.crt !== "on");
     PS1.ditherType = cfg.dither; PS1.dither = cfg.damt; PS1.colorBits = cfg.bits;
@@ -193,7 +194,7 @@
   }
 
   // ---------------- controls: one joystick (up/down walk, left/right turn), drag to look, keys ----------------
-  const MOVE = { walk: mobile ? 3.0 : 3.4, turn: 1.36, curve: 1.3 };
+  const MOVE = { walk: mobile ? 3.2 : 3.4, turn: 1.36, curve: 1.3 };
   const joy = { x: 0, y: 0, id: null }, keys = new Set();
   // The pad floats: it centres itself under your thumb wherever you put it down inside its corner of the screen,
   // and goes home when you let go. Which corner is an option (MENU > OPTIONS; body.stick-l / .stick-r).
@@ -210,7 +211,43 @@
     joyEl.classList.add("held"); joyAt(e);
   }
   function joyAt(e) { setJoy(e.clientX - joy.ox, e.clientY - joy.oy); }
-  function joyUp() { joy.id = null; setJoy(0, 0); pad.style.transform = ""; joyEl.classList.remove("held"); }
+  // Each thumb owns one axis. The inner edge creeps, the outer edge goes
+  // full speed. Crossing the dividing line reverses without lifting a thumb.
+  function rocker(el, vertical) {
+    const axis = { id:null, value:0 };
+    let start, size;
+    function move(e) {
+      if (axis.id !== e.pointerId) return;
+      const offset = ((vertical ? e.clientY : e.clientX)-start)/size*2-1;
+      const sign = offset < 0 ? -1 : 1;
+      // Reach a comfortable pace at the arrow, with room to creep at the seam.
+      axis.value = sign*Math.min(1,.24+Math.abs(offset)*(vertical ? 1.18 : .97));
+      el.dataset.side = sign < 0 ? "first" : "last";
+    }
+    axis.reset = () => {
+      if (axis.id !== null) {
+        if (vertical) gait.v = 0;
+        else gait.turn = 0;
+      }
+      axis.id = null; axis.value = 0; delete el.dataset.side;
+    };
+    el.addEventListener("pointerdown", e => {
+      if (axis.id !== null || !entered || cut || glide || panel || !sheet.hidden) return;
+      e.preventDefault();
+      const r = el.getBoundingClientRect();
+      start = vertical ? r.top : r.left;
+      size = vertical ? r.height : r.width;
+      axis.id = e.pointerId;
+      el.setPointerCapture(e.pointerId);
+      letGo(); hideHint(); move(e);
+    });
+    el.addEventListener("pointermove", move);
+    for (const event of ["pointerup","pointercancel","lostpointercapture"])
+      el.addEventListener(event,e => { if (axis.id === e.pointerId) axis.reset(); });
+    return axis;
+  }
+  const walkPad = rocker($("#walk"),true), turnPad = rocker($("#steer"),false);
+  function joyUp() { walkPad.reset(); turnPad.reset(); joy.id = null; setJoy(0, 0); pad.style.transform = ""; joyEl.classList.remove("held"); }
   joyEl.addEventListener("pointerdown", (e) => { e.preventDefault(); if (joy.id !== null) return; joy.id = e.pointerId; joyEl.setPointerCapture(e.pointerId); joyDown(e); letGo(); hideHint(); });
   joyEl.addEventListener("pointermove", (e) => { if (e.pointerId === joy.id) joyAt(e); });
   ["pointerup", "pointercancel", "lostpointercapture"].forEach((ev) => joyEl.addEventListener(ev, (e) => { if (e.pointerId === joy.id) joyUp(); }));
@@ -308,7 +345,7 @@
   let fogK = 1, stepOff = 0, eyeY0 = 0, eyeX0 = 0, eyeZ0 = 0, warpK = 0, slopeY = 0, slopeD = 0, lensK = 1;
   const calm = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches);   // no leaning, flipping or negative flashes
   function walkStep(dt) {
-    let f = 0, turn = 0;
+    let f = -walkPad.value, turn = turnPad.value;
     // v42 TIGHTER STICK: a dead zone in the middle; turning only once the thumb is clearly off to the side (pushing
     // mostly forward, within ~22 degrees, walks dead straight: the drift of a thumb no longer steers you, so you don't
     // weave correcting it); and a softer curve, so small movements turn gently and only a full push turns fast.
@@ -325,9 +362,12 @@
     const tv = f * MOVE.walk * pace, acc = Math.abs(tv) > Math.abs(gait.v) ? 7 : 10;
     gait.v += Math.max(-acc * dt, Math.min(acc * dt, tv - gait.v));
     // Ease into a turn, but never coast past the point the player chose.
-    if (turn * gait.turn <= 0) gait.turn = 0;
-    if (Math.abs(turn) < Math.abs(gait.turn)) gait.turn = turn;
-    else gait.turn += (turn - gait.turn) * (1 - Math.exp(-10 * dt));
+    if (turnPad.id !== null) gait.turn = turn;
+    else {
+      if (turn * gait.turn <= 0) gait.turn = 0;
+      if (Math.abs(turn) < Math.abs(gait.turn)) gait.turn = turn;
+      else gait.turn += (turn - gait.turn) * (1 - Math.exp(-10 * dt));
+    }
     P.a += gait.turn * MOVE.turn * dt;
     if (Math.abs(gait.v) < 0.02) { gait.v = 0; return; }
     const sp = gait.v * dt, dx = Math.sin(P.a) * sp, dz = Math.cos(P.a) * sp;
@@ -486,7 +526,7 @@
   const OPTS = [
     ["sound", "Sound", () => (SOUND.on ? "ON" : "OFF")],
     ["crt", "Screen", () => (cfg.crt === "on" ? "CRT" : "CLEAN")],
-    ["stick", "Stick", () => (cfg.stick === "left" ? "LEFT" : "RIGHT")],
+    ["stick", "Controls", () => cfg.stick === "split" ? "SPLIT" : "STICK " + cfg.stick.toUpperCase()],
     ["render", "Picture", () => ({ auto: "AUTO", sharp: "SHARP", fast: "FAST" }[cfg.render] || "AUTO")],
     ["weather", "Outside", () => (cfg.weather === "snow" ? "SNOW" : "FOG")],
     ["her", "Her", () => ({ holo: "HOLOGRAM", stone: "STONE", wire: "WIREFRAME" }[cfg.her] || "WIREFRAME")],
@@ -498,7 +538,7 @@
   function setOpt(k) {
     if (k === "sound") { SOUND.setDrone(!SOUND.on); soundLabel(); }
     if (k === "crt") { cfg.crt = cfg.crt === "on" ? "off" : "on"; opt.set("crt", cfg.crt); }
-    if (k === "stick") { cfg.stick = cfg.stick === "left" ? "right" : "left"; opt.set("stick", cfg.stick); }
+    if (k === "stick") { releaseInput(); cfg.stick = {split:"right", right:"left", left:"split"}[cfg.stick] || "split"; opt.set("stick", cfg.stick); }
     if (k === "render") { cfg.render = { auto: "sharp", sharp: "fast", fast: "auto" }[cfg.render] || "auto"; opt.set("render", cfg.render); applyRender(cfg.render); }
     const next = (list, v) => list[(list.indexOf(v) + 1) % list.length];
     if (k === "weather") { cfg.weather = cfg.weather === "snow" ? "fog" : "snow"; opt.set("weather", cfg.weather); }
@@ -531,7 +571,7 @@
     const options = `
       <ul class="opts">${OPTS.map(([k, l, v]) => `<li><button type="button" data-opt="${k}">${esc(l)}</button><button type="button" data-opt="${k}" class="val">${v()}</button></li>`).join("")}</ul>
       <h2>How to move</h2>
-      <div class="about"><p>${mobile ? "Hold the stick to walk and turn. Drag anywhere else to look round. Tap things." : "W A S D or the arrow keys to walk and turn. Drag to look round. Click things."}</p></div>`;
+      <div class="about"><p>${cfg.stick === "split" ? "Left thumb walks. Right thumb turns. Slide towards the outer ends for speed. Drag the view to look around. Tap to interact." : mobile ? "Hold the stick to walk and turn. Drag anywhere else to look round. Tap things." : "W A S D or the arrow keys to walk and turn. Drag to look round. Click things."}</p></div>`;
     $("#sheet-body").innerHTML = `<div class="name">${esc(S.name)}</div>${tabs}
       <div class="leaf">${menuTab === "band" ? band : menuTab === "rooms" ? `<ul class="rooms">${rooms}<li><button type="button" data-reset>Reset progress</button></li></ul>` : options}</div>`;
   }
@@ -570,7 +610,7 @@
     menuTab = "band"; buildIndex(); sheet.hidden = false; requestAnimationFrame(() => sheet.classList.add("on"));
     const m = $("#maker"); if (m) { m.classList.add("lit"); setTimeout(() => m.scrollIntoView({ block: "center", behavior: "smooth" }), 120); setTimeout(() => m.classList.remove("lit"), 4000); }
   }
-  $("#index").addEventListener("click", () => { menuTab = "band"; buildIndex(); sheet.hidden = false; requestAnimationFrame(() => sheet.classList.add("on")); SOUND.sfx("click"); });
+  $("#index").addEventListener("click", () => { releaseInput(); menuTab = "band"; buildIndex(); sheet.hidden = false; requestAnimationFrame(() => sheet.classList.add("on")); SOUND.sfx("click"); });
   function closeSheet() { leaveIntro(); sheet.classList.remove("on"); setTimeout(() => (sheet.hidden = true), 400); }
   // v37 THE START: when it has loaded the menu is open on BAND, over the title, with ENTER beside it (#start). ENTER
   // (or Enter on a keyboard, or picking a room) goes in; CLOSE leaves the title's own enter buttons.

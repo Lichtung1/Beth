@@ -30,13 +30,13 @@ Open `blender/foundry.blend` for the court and equipment. The earlier room sourc
 ## Run it
 Double-click `index.html`. Everything is bundled and works offline. To put it online, upload the folder as it is.
 
-- **Stick** (bottom corner): hold it and push up/down to walk, left/right to turn. It centres under your thumb
-  wherever you put it down in that corner. Keys: W A S D or the arrows.
+- **Touch** defaults to split controls on phones. Hold the left arrows to walk forward or back and the right arrows to turn. Press near the divider for fine adjustments and slide outward for speed. Both thumbs work together.
+- **Keyboard** uses W A S D or the arrows.
 - **Drag** anywhere else to look round. **Tap** things.
-- **MENU** (the other bottom corner):
+- **MENU** (bottom centre with split controls):
   - BAND: about, the record, shows, releases, contact, links
   - ROOMS: go back to any room you have reached, or go round a checkpoint
-  - OPTIONS: sound, the CRT overlay (scanlines and grain) on or off, stick on the left or right,
+  - OPTIONS: sound, the CRT overlay (scanlines and grain) on or off, split controls or a thumbstick on either side,
     picture AUTO / SHARP / FAST, outside SNOW / FOG (fog = nothing falling, thicker air, bare grey ground), her HOLOGRAM / STONE / WIREFRAME, dither pattern (FINE / COARSE / NOISE / FAT), dither amount (OFF to x4),
     colour depth (3 to 6 bit, or FULL). The defaults in `js/ps1.js` are `PS1.dither`, `ditherType`, `colorBits`.
 - Each fresh load starts with unsolved puzzles. Travel between rooms keeps progress during the current run. Settings persist. Manual refresh clears B-SIDE return effects. Closing B-SIDE returns you to the snow with footprints. Use **Menu → Rooms → Reset progress** or load `index.html?reset` once to clear puzzles and B-SIDE return effects while keeping your settings. `?open` unlocks every room.

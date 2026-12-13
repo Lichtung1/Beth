@@ -12,7 +12,7 @@
    if(stone && (room===0 || name==='Choir • corbels')){
     for(let i=0;i<colors.length;i+=4){
      const z=positions[i/4*3+2],y=positions[i/4*3+1];
-     let light=room===0?1.32:1.65;
+     let light=room===0?1.32:2.44;
      if(name.startsWith('North') && Math.abs(z-depth(y))<.01 && y>=5.56)
        light*=.87+.13*(y-5.56)/16;
      for(let c=0;c<3;c++)colors[i+c]=Math.min(1,colors[i+c]*light);
@@ -21,7 +21,7 @@
      let [x,y,z]=positions.slice(i,i+3), j=i/3*2;
      if(Math.abs(normals[i+1])>.8){uvs[j]=x/6;uvs[j+1]=z/6;}
      else{
-      const pitch=room===2?2.4:name.startsWith('Vestibule')?2.78:6;
+      const pitch=room===2?4:name.startsWith('Vestibule')?2.78:6;
       uvs[j]=(Math.abs(normals[i])>.7?z:x)/pitch;
       uvs[j+1]=y/pitch;
       // Three full formwork repeats between the porch and the coping.
@@ -262,14 +262,16 @@
   flute(-46.22,-7.57,-2.27,30,8,.86,1.12,140,1);
   flute(-50.62,-11.18,-2.27,30,9,.84,.78,132);
   finish('West feed',0);
-  // Nave. A comb of hanging concrete baffles with dark bearing plates.
-  for(let z=15;z<=39;z+=6)for(const s of sides){
-   box(s*5.95,10,z,.84,9.1,1.23,55,s*2.6);
-   box(s*5,6.34,z,1.42,.56,1.48,26);
-   
-   box(s*4.55,6.24,z-.79,.11,.86,.12,185);
-   box(s*4.05,14.8,z,8.08,1.62,1.4,62);
-
+  // A single span bears on two haunches under each exposed roof beam.
+  // Leave the first and last bays clear for the organ and altar.
+  for(let z=18.3;z<42;z+=4){
+   box(0,14.78,z,12.24,1.04,1.18,68);
+   for(const s of sides){
+    box(s*5.21,10.08,z,.84,7.92,1.06,58,s*1.12);
+    box(s*5.16,6.17,z,1.86,.48,1.34,33);
+    box(s*5.8,14.05,z,.62,.46,1.32,38);
+    box(s*4.55,6.17,z-.685,.12,.32,.05,147);
+   }
   }
   finish('Nave • corbels',0,[0,0,0],true);
   // Restrict the equipment atlas to fronts. Plain faces sample the white corner.
@@ -289,8 +291,13 @@
    const start=uvs.length;
    box(x,y,z,w,h,d,light);
    for(let i=0;i<6;i++){
-    const [u,v,r,t]=strip?[136,132,118,12]:i===4?[256,210,44,44]:
-     i===2?[136,36,118,18]:[136,56,118,22];
+    // A shelf edge, a side cheek and a tray need different projections.
+    const end=i<2, horizontal=i===2||i===4;
+    const width=end?w:horizontal?w:d, height=horizontal?d:h;
+    const ratio=width/height;
+    const [u,v,r,t]=ratio<.2?[120,36,14,108]:
+      ratio<.56?[260,148,40,60]:ratio<1.75?[348,148,48,48]:
+      ratio<4?[348,148,156,48]:strip?[136,132,118,12]:[136,36,118,18];
     const a=(u+.5)/512,b=(u+r-.5)/512,c=1-(v+t-.5)/256,e=1-(v+.5)/256;
     // Both end caps run horizontally. The narrow sides run up the box.
     const rect=i===3?[a,c,a,e,b,e,b,c]:i===5?[b,e,b,c,a,c,a,e]:[a,c,b,c,b,e,a,e];
@@ -393,18 +400,55 @@
    return [[w-r,h],[w,h-r],[w,-h+r],[w-r,-h],[-w+r,-h],[-w,-h+r],[-w,h-r],[-w+r,h]].map(([x,y])=>[x,Y+y,Z+z]);
   }
   const rings=[[4.89,3.52,.46,-.03],[4.98,3.62,.51,.09],[5.13,3.78,.54,.28],[5.22,3.88,.54,.31],[5.41,4.04,.48,.19],[5.63,4.23,.39,.22],[5.8,4.37,.32,.08],[5.8,4.37,.32,-1.8]].map(a=>rim(...a));
+  // Folded zinc around the bowed glass. Keep the inner gasket dark.
+  // Divide the long fascias so the atlas grain stays at equipment scale.
+  const finishBand=[null,null,[348,148,156,48],null,[348,198,156,39],
+    [348,148,156,48],[136,132,118,12],[348,148,156,48]];
   for(let i=1;i<rings.length;i++)for(let j=0;j<8;j++){
-   let k=(j+1)%8;q(rings[i-1][j],rings[i][j],rings[i][k],rings[i-1][k],[0,24,47,152,36,96,69,31][i]*[.63,.91,1.27,1.44,1.25,.77,.47,.54][j]);
+   const k=(j+1)%8, count=finishBand[i] && j%2 ? (j===3||j===7 ? 4 : 3) : 1;
+   const at=(r,t)=>add(rings[r][j],mul(sub(rings[r][k],rings[r][j]),t/count));
+   const l=[0,24,86,152,81,148,144,62][i]*[.63,.91,1.27,1.44,1.25,.77,.47,.54][j];
+   for(let n=0;n<count;n++){
+    q(at(i-1,n),at(i-1,n+1),at(i,n+1),at(i,n),l);
+    if(finishBand[i] && j%2)skin(finishBand[i]);
+   }
   }
+  // Saddle plates seat the four existing hanger rods. The faceplate sits
+  // behind the live status lamp and inside its existing pick target.
   for(const s of sides){
-   box(s*6.13,Y,Z-.94,.82,8.21,2.15,65);
-   paint(s*6.13,Y,Z+.147,.67,7.56,[0,24,16,104],true);
+   for(const x of [1.9,4.2]) junction(s*x,Y+4.42,Z-.7,.58,.24,.69,127,true);
+   junction(s*6.13,Y,Z-.94,.82,8.21,2.15,98);
+   for(const h of [-1.92,1.92]){
+    paint(s*6.13,Y+h,Z+.147,.67,3.66,[0,24,16,104],true);
+   }
+   junction(s*6.13,Y,Z+.15,.85,.23,.14,178,true);
+   // A recessed pair of speaker grilles below the screen.
+   paint(s*1.48,Y-4.115,Z+.232,2.79,.216,[136,36,118,18],true);
    for(let j=0;j<3;j++){
     const x=s*(6.9+j*.19);
     wire([[s*6.15,Y+1.2-j*.66,Z-1],[x,Y-j*.66,Z-.3],[x+s*.82,Y-4.83-j*.52,Z+1],[s*10,Y-6.6-j*.5,Z+1.31],[s*12.15,Y-4.4-j*.55,Z+.1]],.079+.022*j,55);
    }
   }
-  section(-5.8,5.8,[[Y-4.32,Z+.06],[Y-4.64,Z-.33],[Y-4.64,Z-1.73],[Y-4.32,Z-1.73]],[47,19,25,45]);
+  paint(4.38,Y-4.115,Z+.232,1.42,.22,[120,0,128,22],true);
+  paint(-4.38,Y-4.115,Z+.232,1.42,.22,[348,198,156,39],true);
+  // Six folded access pans cover the soffit right back to the wall.
+  // Each face samples its own strip so vents keep their pitch from below.
+  for(let j=0;j<6;j++){
+   const a=-5.8+j*11.6/6,b=-5.8+(j+1)*11.6/6;
+   const pan=(y,z,h,d,l,rect)=>{
+    q([a,Y+y,Z+z],[b,Y+y,Z+z],[b,Y+h,Z+d],[a,Y+h,Z+d],l);
+    skin(rect);
+   };
+   pan(-4.32,.06,-4.64,-.33,122,[348,198,156,39]);
+   pan(-4.64,-.33,-4.64,-.94,117,[348,148,156,48]);
+   pan(-4.64,-.94,-4.64,-1.27,149,[136,36,118,18]);
+   pan(-4.64,-1.27,-4.64,-2.1,84,[348,148,156,48]);
+   pan(-4.64,-2.1,-4.32,-2.1,73,[136,132,118,12]);
+  }
+  for(const x of [-5.8,5.8]){
+   q([x,Y-4.32,Z+.06],[x,Y-4.64,Z-.33],[x,Y-4.64,Z-2.1],[x,Y-4.32,Z-2.1],92);
+   skin([136,132,118,12]);
+  }
   finish('Receiver • chassis',1);
   // Ovoid storage vessels with recessed hot-swap trays, armour ribs and coolant roots.
   const rows=[6.2,10,13.8];
@@ -432,17 +476,17 @@
     }
     for(let j of [1,5])for(let k=0;k<12;k++)tube([point(k*tau/12,j,.018),point((k+1)*tau/12,j,.018)],.016,84);
     const cy=y+h-.41;
-    box(x,cy,z-.385,.89,.59,.44,31);
+    junction(x,cy,z-.385,.89,.59,.44,93);
     for(const dy of [-.303,.302])box(x,cy+dy,z-.624,1.28,.04,.12,68);
     box(x,cy,z-.613,.722,.50,.05,16);
     paint(x,cy,z-.641,.704,.485,[448,0,64,44]);
-    box(x,y+.84,z-.55,.59,1.02,.18,37);
+    junction(x,y+.85,z-.55,.60,1.06,.18,104);
     // Rotate spare slots between cabinets, retaining the same rail pitch.
     for(let bay=0;bay<6;bay++){
      const src=(bay+2*c+3*i)%6;
      paint(x,y+.775+(2.5-bay)*.142,z-.655,.568,.142,[448,51+src*15,64,15]);
     }
-    paint(x,y+1.273,z-.652,.56,.139,[64*c,148+i*18,64,16]);
+    paint(x,y+1.272,z-.655,.568,.142,[64*c,148+i*18,64,16]);
     // The foot gland faces the centre of its pair. Feeds land in the common trench.
     const sign=Math.sign(s*6.15-x);
     for(let j=0;j<2;j++){
@@ -509,20 +553,24 @@
    // Cranked steel cheeks climb past the patch field to meet the dial.
    for(let j of [-1,1]){
     const u=x+j*.653;
-    box(u,F+2.024,37.27,.115,2.65,.28,50);
-    paint(u,F+2.024,37.122,.112,2.647,[120,36,14,108]);
+    junction(u,F+2.024,37.27,.115,2.65,.28,162,true);
     section(u-.056,u+.056,[[F+3.33,37.13],[F+3.63,37.53],[F+3.63,37.87],[F+3.33,37.45]],[109,112,32,34]);
    }
    // Real tray depths follow the monitor feet. A recessed jack field fills the empty bay.
-   box(x,F+2.11,38.13,1.32,2.96,.27,26);
-   for(const y of [.7,1.452,2.045,2.69,3.405]){
-    box(x,F+y-.052,37.617,1.41,.104,1,52);
-    paint(x,F+y-.052,37.11,1.405,.102,[136,132,118,12]);
+   // Shuttered backs, cable entry and straps face the return aisle.
+   junction(x,F+2.11,38.13,1.32,2.96,.27,112,true);
+   // Backplane banks are centred on the same pitch as the patch leads.
+   paint(x,F+2.08,38.277,1.16,.73,[136,56,118,74],true);
+   for(const j of sides)paint(x+j*.615,F+2.11,38.28,.08,2.79,[120,36,14,108],true);
+   for(const y of [1.05,1.37,2.79,3.11])
+    paint(x,F+y,38.274,1.16,.214,[136,36,118,18],true);
+   for(const y of [.7,1.5,2.045,2.69,3.405]){
+    junction(x,F+y-.03,37.617,1.41,.06,1,136,true);
    }
-   box(x,F+2.311,37.63,1.18,.53,.6,34);
-   paint(x,F+2.311,37.319,1.174,.528,[136,56,118,74]);
+   junction(x,F+2.311,37.63,1.18,.53,.6,98);
+   paint(x,F+2.311,37.319,1.174,.454,[136,56,118,48]);
    paint(x,F+3.51,37.58,1.22,.188,[136,36,118,18]);
-   box(x,F+3.51,37.77,1.24,.202,.36,39);
+   junction(x,F+3.51,37.77,1.24,.202,.36,102);
    // Two diagonal bearing struts instead of hanging rails across the displays.
    wire([[x+s*.42,F+3.47,37.67],[s*1.85,-51.72,37.42],[s*1.61,-51.11,37.23]],.083,158);
    for(let j=0;j<4;j++){
@@ -550,29 +598,65 @@
   paint(0,F+.915,36.991,2.12,.316,[136,36,118,18]);
   // Centre set on an instrument carriage. The projecting lip follows the glass aperture.
   for(const s of sides){
-   box(.752*s,-53.89,37.46,.126,1.22,.147,99);
+   junction(.752*s,-53.89,37.46,.126,1.22,.147,146,true);
    box(.78*s,-53.89,37.373,.018,1.19,.038,159);
-   box(0,-53.89+.542*s,37.47,1.45,.12,.155,91);
+   junction(0,-53.89+.552*s,37.47,1.45,.105,.155,126,true);
    paint(.751*s,-53.89,37.37,.114,.91,[105,24,12,64]);
   }
   paint(0,-54.45,37.375,1.28,.079,[120,24,128,9]);
+  // Recessed rear I/O plate sits on the flat of the tapered centre set.
+  junction(0,-53.84,38.724,.776,.54,.04,148,true);
+  paint(0,-53.685,38.751,.71,.126,[136,36,118,18],true);
+  paint(0,-53.925,38.751,.71,.293,[136,56,118,74],true);
+  for(const side of sides){
+   wire([[side*.24,-53.95,38.75],[side*.26,-54.04,38.94],[side*.67,-54.28,38.95],
+    [side*1.16,-54.22,38.61],[side*1.41,F+1.84,38.39],[side*1.41,F+1.84,38.262]],.036,170,3);
+  }
   // The segmented aureole is mounted behind the working screen.
-  function arc(r,z,w,l,n=32){
+  function arc(r,z,w,l,rect=null,n=32){
    for(let j=0;j<n;j++){
     const a=tau*j/n,b=tau*(j+1)/n, p=(a,r)=>[Math.cos(a)*r,Math.sin(a)*r,z];
     q(p(a,r),p(a,r+w),p(b,r+w),p(b,r),l);
+    if(rect){
+     const [x,y,width,height]=rect,u=(x+.5)/512,v=1-(y+.5)/256;
+     const U=u+(width-1)/512,V=v-(height-1)/256;
+     uvs.splice(-8,8,u,V,u,v,U,v,U,V);
+    }
    }
   }
-  finish('Reliquary • umbilicals',2);sheet=false;
+  finish('Reliquary • umbilicals',2);
   // Eight short flags show the motor turning without a gear-shaped silhouette.
   for(let i=0;i<8;i++){
    const a=tau*i/8;
-   box(1.76*Math.cos(a),1.76*Math.sin(a),0,.29,.065,.12,i%2?93:175,0,a);
+   box(1.76*Math.cos(a),1.76*Math.sin(a),0,.29,.065,.12,i%2?156:224,0,a);
+   const start=uvs.length-48;
+   for(let face=0;face<6;face++)uvs.splice(start+8*face,8,.68,.42,.98,.42,.98,.26,.68,.26);
   }
-  arc(.012,.068,1.565,12);
-  arc(1.34,.039,.026,74);
-  arc(1.58,0,.09,126);arc(1.73,.01,.05,62);arc(1.46,-.02,.025,184);
-  finish('Dial',2,[0,-51.11,37.1]);
+  // Dark steel diaphragm behind the luminous cross. Map in XY so the
+  // centre stays legible. The outer rings carry separate repeating strips.
+  const discStart=positions.length;
+  for(let j=0;j<32;j++){
+   const a=tau*j/32,b=tau*(j+1)/32,i=positions.length/3;
+   for(const [x,y] of [[0,0],[1.58*Math.cos(a),1.58*Math.sin(a)],[1.58*Math.cos(b),1.58*Math.sin(b)]]){
+    positions.push(x,y,.068); normals.push(0,0,-1); colors.push(.16,.18,.21,1); uvs.push(0,0);
+   }
+   indices.push(i,i+1,i+2);
+  }
+  for(let i=discStart;i<positions.length;i+=3){
+   uvs[i/3*2]=(425+positions[i]*48)/512;
+   uvs[i/3*2+1]=1-(172-positions[i+1]*14)/256;
+  }
+  // Vented steel return around the rim, visible at grazing angles.
+  for(let j=0;j<32;j++){
+   const point=(k,z)=>[1.71*Math.cos(tau*k/32),1.71*Math.sin(tau*k/32),z];
+   q(point(j,0),point(j,.14),point(j+1,.14),point(j+1,0),164);
+   skin([136,36,46,18]);
+  }
+  arc(1.34,.039,.026,128,[136,132,30,12]);
+  arc(1.58,0,.13,214,[348,198,156,39]);
+  arc(1.73,.01,.06,156,[136,36,46,18]);
+  arc(1.46,-.02,.025,184);
+  finish('Dial',2,[0,-51.11,37.1]);sheet=false;
   arc(1.51,-.03,.052,227);
   box(0,.05,0,.109,2.56,.1,228);box(0,-.45,0,1.19,.102,.1,228);
   finish('Icon',2,[0,-51.11,37.1]);
@@ -809,9 +893,13 @@
    const edit=window.BETH_CASTS && window.BETH_CASTS[name];
    if(edit)data=edit;
    const m=new BABYLON.Mesh(name,scene);
-   const vd=Object.assign(new BABYLON.VertexData(),data);vd.applyToMesh(m);
+   const vd=Object.assign(new BABYLON.VertexData(),data);
+   if(room===2 && !edit && (name==='Choir • corbels'||name==='Dial'||name==='Icon'||name==='Reliquary • umbilicals')){
+    BABYLON.VertexData.ComputeNormals(vd.positions,vd.indices,vd.normals);
+   }
+   vd.applyToMesh(m);
    m.isPickable=false;m.position.set(...o);
-   const equipment=/^(Hall • service|Rotor|Bearing|Receiver|Brood|Lid |Reliquary)/.test(name);
+   const equipment=/^(Dial$|Hall • service|Rotor|Bearing|Receiver|Brood|Lid |Reliquary)/.test(name);
    const key=equipment?'hardware':name==='Icon'?'icon':stone?'cast':'enamel';
    if(!mats[key]){
     const a=mats[key]=K.glow(key,C3.White());a.backFaceCulling=false;
