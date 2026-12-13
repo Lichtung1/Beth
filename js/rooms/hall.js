@@ -3,11 +3,11 @@
    and one cross arm over her are the inverted cross again, lying on the ceiling. Dark blades stand out of both
    walls, each reaching further in than the last, so the whole room closes on her and on the red line behind her.
    NO PUZZLE. Walk toward her. Dead screens on tall plinths stand close either side of the way, an avenue, and
-   wake green as you pass. A SIGNAL builds as you walk: static over the whole view and in the sound (K.fx.noise),
+   wake green as you pass. The blades light red beyond the third bay. A SIGNAL builds as you walk: static over the whole view and in the sound (K.fx.noise),
    light at the door, heavy near her. At WAKE m it cuts dead: silence, one beat of black, then her screen plays
    (SITE.video when hosted, a placeholder film otherwise) and every screen in the room takes up her film, in a
-   wave from her back to the door. Closer still (OPEN m) the red line opens: the ceiling cross dims, the blades
-   light red on their inner edges one pair at a time toward the door, rings go out over the water, the air turns
+   wave from her back to the door. Closer still (OPEN m) the red line opens: the ceiling cross dims,
+   rings go out over the water, the air turns
    faintly red (K.fx.red). Walk into the red, or tap it: the ending (K.secret). She turns to watch you. */
 BETH_ROOM(3, function (K) {
   const { scene, S, R, V3, C3 } = K, mesh = BABYLON.MeshBuilder;
@@ -15,6 +15,9 @@ BETH_ROOM(3, function (K) {
   const BZ = 150, WAKE = 36, OPEN = 17, LIFT = 4.6, BAY = 13;   // BAY: blades and screens repeat every 13 m; LIFT: how far she rises                    // where she stands; how near before her screen plays, and before the red opens
   const wallM = K.mat("hallC", { tex: K.panels(71, { bands: 4, streaks: 18 }), color: new C3(0.8, 0.86, 1), spec: new C3(0.08, 0.09, 0.11), pow: 22 });
   const massM = K.mat("hallMass", { tex: K.panels(73, { bands: 2, streaks: 6 }), color: new C3(0.4, 0.45, 0.58), spec: new C3(0.3, 0.33, 0.4), pow: 46 });
+  // The legacy hallMass import predates the sockets. Keep their bearings
+  // independent, with the same concrete and Hall lighting.
+
   K.part("hall", wallM); K.part("hallMass", massM); K.part("hallCab", K.dark);
   K.propLight(3, { amb: [0.5, 0.53, 0.6], sun: { d: [0, -1, 0.12], c: [0.3, 0.32, 0.36] } });
   const slab = (...a) => K.slab("hall", ...a), mass = (...a) => K.slab("hallMass", ...a);
@@ -38,7 +41,7 @@ BETH_ROOM(3, function (K) {
       K.hole(floor, s < 0 ? { x0: -XO, x1: -x + 0.55, z0: z - 1.15, z1: z + 1.15 } : { x0: x - 0.55, x1: XO, z0: z - 1.15, z1: z + 1.15 });
     });
   }
-  // red up the inner face of every blade, dark until the red opens (finRed, lit pair by pair, from her back to the door)
+  // red up the inner face of every blade, starting beyond the third pair (finRed, lit pair by pair, from her back to the door)
   const finRed = FINS.map((f, i) => {
     const m = K.glow("finRed" + i, new C3(0.95, 0.12, 0.08)); m.alpha = 0; m.backFaceCulling = false; m.fogEnabled = false;
     [-1, 1].forEach((s) => { const p = mesh.CreatePlane("finRed", { width: 1.0, height: CE - HF }, scene); /* the whole inner face of the blade (1.2 m) */ p.position.set(s * (f.x - 0.12), (CE + HF) / 2, f.z); p.rotation.y = s * Math.PI / 2; p.material = m; p.isPickable = false;
@@ -46,6 +49,92 @@ BETH_ROOM(3, function (K) {
     });
     return m;
   });
+
+  // A paired backplane cast into the end wall. Its tracks use the wall's
+  // second UV set so the aggregate still shows through the recesses.
+  function backplane(wall) {
+    const map = TEX.canvas(256, 256), g = map.getContext("2d"), rand = TEX.rng(719);
+    const pos = wall.getVerticesData("position"), normals = wall.getVerticesData("normal"), uv = [];
+    for (let i=0; i<pos.length; i+=3) {
+      if (Math.abs(pos[i+2]-Z1)<.01 && Math.abs(normals[i+2])>.9)
+        uv.push(.5+pos[i]/32, (pos[i+1]-WL)/32);
+      else uv.push(.01,.01);
+    }
+    wall.setVerticesData("uv2",uv);
+    g.fillStyle = "#fff"; g.fillRect(0,0,256,256);
+    for (const side of [-1,1]) {
+      g.save(); g.translate(128,256); g.scale(side,-1);
+      // Eight pixels per metre. Route the traces out from the two socket roots.
+      const feed = side<0 ? 86 : 104;
+      for (let j=0; j<6; j++) {
+        const y=feed+5*j, x=34+5*j, end=j<3?18+j*5:205+8*j;
+        const bend=j<3?-12:12;
+        g.beginPath(); g.moveTo(16,y); g.lineTo(x,y);
+        g.lineTo(x+12,y+bend); g.lineTo(x+12,end);
+        g.lineWidth=3; g.strokeStyle="#373e43"; g.stroke();
+        g.lineWidth=1; g.strokeStyle="#b9b1a1"; g.stroke();
+        g.fillStyle="#454649"; g.fillRect(x+9,end-3,6,6);
+        g.fillStyle="#bebba8"; g.fillRect(x+11,end-1,2,2);
+      }
+      // Recessed banks below each bearing, tied to the lower traces by
+      // stepped copper buses. Leave the red centre seam uninterrupted.
+      for(let j=0;j<4;j++){
+        const y=24+j*12, x=14+j*2;
+        g.fillStyle="#494e51"; g.fillRect(x,y,23,9);
+        g.fillStyle="#191f24"; g.fillRect(x+1,y+1,21,7);
+        g.fillStyle="#86847b"; g.fillRect(x+1,y+8,21,1);
+        for(let k=0;k<6;k++){
+          g.fillStyle=k===j?"#b7a683":"#696e6b";
+          g.fillRect(x+3+k*3,y+2,1,5);
+        }
+        g.strokeStyle="#535958"; g.lineWidth=2;
+        g.beginPath(); g.moveTo(x+23,y+4); g.lineTo(44+j*2,y+4);
+        g.lineTo(46+j*2,y+6); g.stroke();
+      }
+      // A pair of heavy rails from the submerged base to the socket plate.
+      for(const x of [9,12]){
+        g.fillStyle="#3a4044"; g.fillRect(x,3,2,feed-3);
+        g.fillStyle="#a09884"; g.fillRect(x,3,1,feed-3);
+      }
+      for(let j=0;j<3;j++){
+        const x=26+5*j, y=feed-20;
+        g.fillStyle="#37393b"; g.fillRect(x,y,3,20);
+        g.fillStyle="#aaa28e"; g.fillRect(x+1,y,1,20);
+        g.fillStyle="#272d31"; g.fillRect(x-1,y-2,5,5);
+        g.fillStyle="#aea68e"; g.fillRect(x,y-1,3,3);
+      }
+      // Socket buses, contact pads and plated holes. Keep the exit stripe clear.
+      for(let j=0;j<4;j++){
+        const x=9+4*j, y=feed+28+j*5;
+        g.strokeStyle="#4e5255"; g.lineWidth=2;
+        g.beginPath(); g.moveTo(x,feed+6); g.lineTo(x,y);
+        g.lineTo(x+8,y+8); g.lineTo(x+8,210+j*6); g.stroke();
+        g.fillStyle="#424142"; g.fillRect(x+6,209+j*6,5,6);
+        g.fillStyle="#aaa495"; g.fillRect(x+7,211+j*6,3,2);
+      }
+      for(const [x,y] of [[11,75],[34,145],[13,183]]) {
+        g.fillStyle="#35383b"; g.fillRect(x,y,11,16);
+        g.fillStyle="#84827d"; g.fillRect(x+2,y+2,7,12);
+        for(let j=0;j<5;j++) for(const dx of [-2,10]){
+          g.fillStyle="#b3aba0"; g.fillRect(x+dx,y+1+j*3,3,1);
+        }
+      }
+      for(let y=12;y<230;y+=9){
+        g.fillStyle="#58544f"; g.fillRect(6,y,2,3);
+        g.fillStyle="#bdb6a3"; g.fillRect(6,y+2,2,1);
+      }
+      // Mineral tide lines accumulate below the contacts.
+      for(let x=2;x<108;x++){
+        const h=5+Math.floor(2*Math.sin(x*.17)+rand()*4);
+        g.fillStyle="#676766"; g.fillRect(x,0,1,h);
+        g.fillStyle="#a8a498"; g.fillRect(x,h+1,1,1+rand()*3);
+      }
+      g.restore();
+    }
+    wallM.lightmapTexture = K.dyn(map,false);
+    wallM.lightmapTexture.coordinatesIndex=1;
+    wallM.useLightmapAsShadowmap=true;
+  }
 
   // ---------------- THE GREAT CABLES ----------------
   // Everything in the hall is fed to her. Trunks as thick as a body, in bundles thicker than a car, sag down the
@@ -121,41 +210,63 @@ BETH_ROOM(3, function (K) {
   const ringCol = K.halo(new C3(0.05, 0.22, 0.12), 1); ringCol.scaling.set(FR * 2.6, 16, 1); ringCol.position.set(0, WL + 7, BZ); ringCol.billboardMode = BABYLON.Mesh.BILLBOARDMODE_Y; ringCol.visibility = 0;   // a faint column of it going up
   // v38 BINARY FLAMES: a sheet of rising green 0s and 1s all round the ring (an open cylinder, `flameC` redrawn as
   // columns that climb and fade), and loose digits drifting up off it (particles, a two-cell sheet: 0 and 1).
-  const FH = 11, flameC = TEX.canvas(128, 64), flameT = new BABYLON.DynamicTexture("flameT", flameC, scene, false, BABYLON.Texture.NEAREST_SAMPLINGMODE);
-  flameT.hasAlpha = true; flameT.getAlphaFromRGB = true; flameT.uScale = 3;
+  const FH = 18, flameC = TEX.canvas(128, 256), flameT = new BABYLON.DynamicTexture("flameT", flameC, scene, false, BABYLON.Texture.NEAREST_SAMPLINGMODE);
+  flameT.hasAlpha = true; flameT.getAlphaFromRGB = true; flameT.uScale = 1;
   const flameM = new BABYLON.StandardMaterial("flameM", scene); flameM.disableLighting = true; flameM.diffuseColor = C3.Black(); flameM.specularColor = C3.Black();
   flameM.emissiveColor = new C3(0.45, 1, 0.65); flameM.emissiveTexture = flameT; flameM.opacityTexture = flameT; flameM.alphaMode = BABYLON.Engine.ALPHA_ADD;
   flameM.backFaceCulling = false; flameM.disableDepthWrite = true; flameM.fogEnabled = false; flameM.alpha = 0;
   const flames = mesh.CreateCylinder("herFlames", { height: FH, diameter: FR * 2, tessellation: 32, cap: BABYLON.Mesh.NO_CAP, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
   flames.position.set(0, WL + FH / 2, BZ); flames.material = flameM; flames.isPickable = false; flames.setEnabled(false);
   K.warm.push([flameM, flames]);      // v41: compiled behind the loading bar, not the moment she breaks
-  const COLS = 32, colY = [...Array(COLS)].map(() => Math.random() * 64), colV = [...Array(COLS)].map(() => 18 + Math.random() * 40), colBits = [...Array(COLS)].map(() => [...Array(12)].map(() => (Math.random() < 0.5 ? "0" : "1")));
+  // Stamp hard-edged glyphs instead of rasterizing tiny browser fonts.
+  // A wide foot makes the direction of each 1 visible at 200 lines.
+  const glyph = TEX.canvas(10, 7), ink = glyph.getContext("2d");
+  ink.fillStyle="#fff";
+  ["1111010","1011110","1010010","1010010","1010010","1010010","1110111"].forEach((row,y)=>{
+    for(let x=0;x<row.length;x++) if(row[x]==="1") ink.fillRect(x,y,1,1);
+  });
+  const COLS = 25, colY = Array.from({length:COLS},()=>Math.random()*320-64);
+  const colV = colY.map(()=>34+Math.random()*54);
+  const colBits = colY.map(()=>Array.from({length:12},()=>Math.random()<.5?0:4));
   let flameAcc = 0;
   function drawFlames(dt, k) {
-    flameAcc += dt; if (flameAcc < 0.06) return; const step = flameAcc; flameAcc = 0;
-    const g = flameC.getContext("2d"); g.fillStyle = "#000"; g.fillRect(0, 0, 128, 64); g.font = "bold 7px monospace"; g.textBaseline = "top";
-    for (let c = 0; c < COLS; c++) {
-      colY[c] -= colV[c] * step * (0.6 + k); if (colY[c] < -40) { colY[c] = 64 + Math.random() * 20; colBits[c] = colBits[c].map(() => (Math.random() < 0.5 ? "0" : "1")); }
-      if (Math.random() < 0.15) colBits[c][(Math.random() * 12) | 0] = Math.random() < 0.5 ? "0" : "1";
-      for (let n = 0; n < 12; n++) {
-        const y = colY[c] + n * 6; if (y < -6 || y > 64) continue;
-        const v = Math.max(0, Math.min(1, y / 64)) * (n === 0 ? 1 : 0.85 - n * 0.05) * (0.5 + 0.5 * Math.random());       // bright at the foot of each column, fading as it climbs
-        g.fillStyle = `rgb(${(v * 200) | 0},${(v * 255) | 0},${(v * 215) | 0})`; g.fillText(colBits[c][n], c * 4, y);
+    flameAcc += dt;
+    if (flameAcc < .06) return;
+    const step = flameAcc; flameAcc = 0;
+    const g = flameC.getContext("2d");
+    g.fillStyle="#000"; g.fillRect(0,0,128,256);
+    for(let c=0;c<COLS;c++){
+      colY[c] -= colV[c]*step*(reducedMotion?.matches ? .55 : .85+k);
+      if(colY[c]<-110) colY[c]=256+Math.random()*30;
+      if(Math.random()<.15) colBits[c][Math.floor(Math.random()*12)]=Math.random()<.5?0:4;
+      for(let n=0;n<12;n++){
+        const y=Math.floor(colY[c])+n*9;
+        if(y<0 || y>255) continue;
+        g.globalAlpha=Math.min(1,y/52)*(1-n*.073);
+        g.drawImage(glyph,colBits[c][n],0,3,7,c*5,y,3,7);
       }
     }
-    flameT.update();
+    g.globalAlpha=1;
+    flameT.update(true);
   }
-  const digC = TEX.canvas(32, 16), dg = digC.getContext("2d"); dg.fillStyle = "#000"; dg.fillRect(0, 0, 32, 16); dg.fillStyle = "#fff"; dg.font = "bold 14px monospace"; dg.textBaseline = "middle"; dg.textAlign = "center"; dg.fillText("0", 8, 9); dg.fillText("1", 24, 9);
-  const digT = new BABYLON.DynamicTexture("digT", digC, scene, false, BABYLON.Texture.NEAREST_SAMPLINGMODE); digT.update();
+  const digC=TEX.canvas(32,16), dg=digC.getContext("2d");
+  dg.imageSmoothingEnabled=false;
+  for(const bit of [0,1]) dg.drawImage(glyph,bit*4,0,3,7,bit*16+5,1,6,14);
+  // Particle sheet UVs start at the top, unlike the cylinder's mesh UVs.
+  const digT = new BABYLON.DynamicTexture("digT", digC, scene, false, BABYLON.Texture.NEAREST_SAMPLINGMODE);
+  digT.update(false);
   const digits = new BABYLON.ParticleSystem("herBits", K.mobile ? 320 : 700, scene);
   digits.particleTexture = digT; digits.isAnimationSheetEnabled = true; digits.spriteCellWidth = 16; digits.spriteCellHeight = 16; digits.startSpriteCellID = 0; digits.endSpriteCellID = 1; digits.spriteRandomStartCell = true; digits.spriteCellChangeSpeed = 0;
   digits.emitter = new V3(0, WL + 0.1, BZ); digits.particleEmitterType = new BABYLON.CylinderParticleEmitter(FR, 0.1, 0.4, 0);
   digits.color1 = new BABYLON.Color4(0.5, 1, 0.7, 1); digits.color2 = new BABYLON.Color4(0.25, 0.9, 0.5, 1); digits.colorDead = new BABYLON.Color4(0, 0.2, 0.1, 0);
-  digits.minSize = 0.16; digits.maxSize = 0.42; digits.minLifeTime = 1.6; digits.maxLifeTime = 3.8; digits.minEmitPower = 1; digits.maxEmitPower = 3; digits.gravity = new V3(0, 0.25, 0);
-  digits.direction1 = new V3(-0.1, 1, -0.1); digits.direction2 = new V3(0.1, 1, 0.1); digits.blendMode = BABYLON.ParticleSystem.BLENDMODE_ADD; digits.emitRate = 0; digits.start();
+  digits.minSize = .25; digits.maxSize = .52; digits.minLifeTime = 3; digits.maxLifeTime = 5;
+  digits.minEmitPower = 2.8; digits.maxEmitPower = 4.6; digits.updateSpeed = .016;
+  // Keep the cylindrical distribution, but lift the particles vertically.
+  digits.startDirectionFunction = (_, dir) => dir.set((Math.random()-.5)*.22, reducedMotion?.matches ? .5 : 1, (Math.random()-.5)*.22);
+  digits.blendMode = BABYLON.ParticleSystem.BLENDMODE_ADD; digits.emitRate = 0; digits.start();
 
   // v38 DRAWN IN. Once the ring has come (and you are within 14 m, the first time; after that, only if you step in),
-  // your walking is taken from you and you drift into it, turning to it, looking down into it. At its heart: static,
+  // your walking is taken from you and you drift into it, turning to it, looking up through it. At its heart: static,
   // her last line (lines.ring, "stay with me"), the picture warping, red, breaking up, and then the B. cut (K.secret).
   let ringK = 0, ringPh = 0, inT = 0, pulledOnce = false;
   function ringStep(dt, t, e) {
@@ -168,13 +279,13 @@ BETH_ROOM(3, function (K) {
     herRing.scaling.set(1 + 0.03 * Math.sin(t * 2.2), 1, 1 + 0.03 * Math.sin(t * 2.2));
     flameM.alpha = ringK * Math.min(1, 0.8 + 0.4 * hot) * (Math.random() < 0.04 ? 0.5 : 1); if (ringK > 0.01) drawFlames(dt, hot);
     digits.emitRate = ringK > 0.05 ? (K.mobile ? 70 : 140) * (1 + 3 * (hot - 0.3)) : 0;
-    if (ringPh === 0 && ringK > 0.6 && !shown && !zap && ((!pulledOnce && d < 20) || d < FR)) { ringPh = 1; K.sfx("hum"); }
+    if (ringPh === 0 && ringK > 0.6 && !shown && !zap && (!pulledOnce || d < FR)) { ringPh = 1; K.sfx("hum"); }
     if (ringPh === 1) {
-      K.fx.pull = { x: 0, z: BZ, v: 2.6, pitch: 0.3 };      // v40: faster (was 0.9 m/s)
+      K.fx.pull = { x: 0, z: BZ, v: Math.min(5.5, 2.6 + Math.max(0,d-12)*.16), pitch: -.12 };
       K.fx.noise = Math.max(K.fx.noise, 0.06 + 0.2 * Math.max(0, 1 - d / 8));
       if (d < 0.35) { ringPh = 2; inT = 0; K.sfx("static"); K.sfx("power"); K.fx.kick = Math.max(K.fx.kick, 0.2); wet(0, BZ, true); if (S.lines && S.lines.ring) K.say(S.lines.ring, 4.5); }
     } else if (ringPh === 2) {
-      inT += dt; K.fx.pull = { x: 0, z: BZ, v: 2.6, pitch: 0.05 };      // held there; the view lifts out of the ring
+      inT += dt; K.fx.pull = { x: 0, z: BZ, v: 2.6, pitch: -.29 };      // lift into the rising digits
       K.fx.noise = Math.min(0.95, 0.3 + inT * 0.16); K.fx.warp = Math.min(0.8, inT * 0.17); K.fx.red = 1;
       K.fx.shake = Math.max(K.fx.shake, 0.06 + inT * 0.05); if (Math.random() < dt * (1 + inT)) K.sfx("static"); if (Math.random() < dt * 0.8) K.fx.kick = Math.max(K.fx.kick, 0.1 + inT * 0.03);
       if (inT > 5) { ringPh = 0; pulledOnce = true; K.fx.pull = null; shown = true; K.fx.noise = 1; K.fx.kick = 0.7; K.fx.shake = 1; K.sfx("crash"); K.sfx("static"); K.sfx("thump"); K.secret(); }
@@ -214,6 +325,7 @@ BETH_ROOM(3, function (K) {
   const kitCRT = K.kit && K.kit.crt && K.kit.crt.crt_body && K.kit.crt.crt_glass;
   const enamel = K.mat("hallEnamel", { spec: new C3(.22,.24,.28), pow: 32 });
   enamel.diffuseTexture = K.equipment;
+  K.part("socketSupports", enamel);
   // Project the Hall shells once. Keep the kit geometry shared by the shrine untouched.
   const casing = kitCRT && K.kit.crt.crt_body.clone("hallCasing");
   if (casing) {
@@ -340,7 +452,7 @@ BETH_ROOM(3, function (K) {
   const wireSrc = K.kit && K.kit.beth && K.kit.beth.beth_wire;
   const wire = (wireSrc || beth).clone("bethWire"); wire.setEnabled(true); wire.rotationQuaternion = null; wire.material = wireM; wire.isPickable = false;
   wire.position.copyFrom(beth.position); wire.scaling.set(1.02, 1.003, 1.02);         // a hair outside her, so its lines are not swallowed by her surface
-  K.tap(beth, "beth"); K.tap(plinth, "beth");
+  for (const m of [beth, plinth]) K.tap(m, "beth", { live: () => !awake && !beat });
   const fill = null;
   let glitchT = 0;
   let look = "", glowNow = 0.3, frags = [];
@@ -366,14 +478,9 @@ BETH_ROOM(3, function (K) {
     return new V3(ax / n, top, az / n);
   })();
   const TOPY = WL + 0.9 + headAt.y;      // the crown of her head, in the room
-  // her film still runs on this canvas (the avenue's screens show it); the plane is kept, unseen, as the point the
-  // view is drawn to (screenAt), at her face
+  // The film plays on the avenue screens.
   const screenC = TEX.canvas(128, 96), screenT = new BABYLON.DynamicTexture("bscrT", screenC, scene, false, BABYLON.Texture.NEAREST_SAMPLINGMODE);
   if (kitCRT) { screenT.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; screenT.vScale = -1; }
-  const screenM = K.glow("bscrM", C3.Black()); screenM.emissiveTexture = screenT; screenM.fogEnabled = false;
-  const screen = mesh.CreatePlane("bscreen", { width: 1.24, height: 0.93 }, scene);
-  screen.parent = beth; screen.position.set(headAt.x, headAt.y - 0.7, headAt.z - 0.6); screen.material = screenM; screen.isVisible = false; screen.isPickable = false;
-  const screenAt = () => { beth.computeWorldMatrix(true); screen.computeWorldMatrix(true); return screen.getAbsolutePosition().clone(); };
   const HEADY = WL + 0.9 + headAt.y - 0.7;
   const herH = K.halo(new C3(0.08, 0.3, 0.17), 1, true); herH.scaling.set(9, 7, 1); herH.position.set(0, HEADY, BZ - 1); herH.visibility = 0;
 
@@ -529,7 +636,7 @@ BETH_ROOM(3, function (K) {
   }
   let snaps = 0, rumbleT = 0;
   // v37: when the drum goes the view rides it down onto her, then settles on where she stood (K.fx.look follow)
-  function setLift(k, dt) {                  // k 0..1 from the moment you come near: three hangers part, then the drum falls
+  function setLift(k, dt) {                  // k 0..1 from the second impact: three hangers part, then the drum falls
     const SNAP = [0.06, 0.2, 0.34];
     while (snaps < SNAP.length && k >= SNAP[snaps]) {
       const a = snaps * 2.1 + 0.3; K.sfx("snap"); K.spark(Math.cos(a) * 2.7, YY - 0.9, BZ + Math.sin(a) * 2.7, 3);
@@ -569,26 +676,117 @@ BETH_ROOM(3, function (K) {
   // pendulum(x, pivotY, z, length, startAngle, onLow) makes one. The angle is in radians: positive puts its end toward
   // the door, negative toward the far end. .go() parts the tie; .settle() leaves it hanging still (checkpoints).
   // onLow(p, n) runs each time its end goes through the bottom of a swing (n = 0 the first time): for what it hits.
+  // The plug and receiving sleeve share an axis at rest. Each contour
+  // runs from the back of the fitting towards the cable, in local Y.
+  function coupling(name, profile, path) {
+    const m = new BABYLON.Mesh(name, scene), v = new BABYLON.VertexData();
+    const pos = [], uv = [], color = [], indices = [], normals = [];
+    // Sweep the same atlas strips around a bend in the YZ plane.
+    const tangents = path?.map((_,i) => path[Math.min(i+1,path.length-1)].subtract(path[Math.max(0,i-1)]).normalize());
+    for (let j=1; j<profile.length; j++) {
+      const [y0,r0] = profile[j-1], [y1,r1,rect,shade] = profile[j];
+      const [x,y,w,h] = rect;
+      const base = pos.length/3;
+      for (let i=0; i<=8; i++) {
+        const a = i*Math.PI/4;
+        for (const [r,dy,t] of [[r0,y0,1],[r1,y1,0]]) {
+          const dx = r*Math.cos(a), dz = r*Math.sin(a);
+          if (path) {
+            const q = path[dy], d = tangents[dy];
+            pos.push(q.x+dx, q.y-d.z*dz, q.z+d.y*dz);
+          } else pos.push(dx,dy,dz);
+          uv.push((x+.5+(w-1)*i/8)/512,1-(y+.5+(h-1)*t)/256);
+          color.push(shade,shade,shade,1);
+        }
+        const k = base+i*2;
+        if (i<8) indices.push(k,k+2,k+1,k+1,k+2,k+3);
+      }
+    }
+    BABYLON.VertexData.ComputeNormals(pos,indices,normals);
+    Object.assign(v,{ positions:pos, indices, normals, uvs:uv, colors:color }).applyToMesh(m);
+    m.material = enamel;
+    m.isPickable = false;
+    return m;
+  }
+  const ferrule = [136,132,118,12], vents = [136,36,118,18], steel = [348,148,156,48];
   function pendulum(x, py, pz, len, a0, onLow) {
     // a rope (K.rope) hung from (x, py, pz), `len` long, its end tied back at angle a0 (radians, + = toward the door),
     // with a heavy clamp on the end. Untied (.go) it swings down under that weight, bending as it goes; the clamp
-    // knocks any TV it passes through and drags through the water at the bottom of each swing.
+    // knocks the last TV in its aisle and drags through the water at the bottom of each swing.
     const top = new V3(x, py, pz), tie = new V3(x, py - Math.cos(a0) * len, pz - Math.sin(a0) * len), N = Math.round(len);
     const rope = K.rope({ pts: [top, tie], seg: N, r: 0.2, tess: 6, mat: K.dark, a: top, b: tie.clone(), g: 2.2, end: 8, wind: 0.04, damp: 0.992, iters: 14 });
-    const cl = mesh.CreateCylinder("swc", { height: 0.9, diameter: 0.9, tessellation: 8 }, scene); cl.material = massM; cl.isPickable = false;
-    const p = { meshes: [rope.mesh, cl], rope, on: false, wetT: 0, n: 0, dry: py - len > WL + 1, vz: 0 };      // dry: its end clears the water
+    const cl = coupling("swc", [
+      [-.45,0], [-.45,.36,vents,.7], [-.32,.36,steel,.8],
+      [-.32,.47,ferrule,1], [-.18,.47,ferrule,1.2],
+      [.28,.41,steel,1], [.4,.32,vents,1.1], [.45,.19,ferrule,.8]
+    ]);
+    // The conduit meets the back of the socket along the cable axis.
+    const axis = top.subtract(tie).normalize();
+    const socket = coupling("wallSocket", [
+      [-.92,.58], [-.32,.58,steel,.65], [-.28,.69,ferrule,.8],
+      [.08,.69,vents,.78], [.08,.51,ferrule,1], [-.52,.51,steel,.23], [-.52,0,vents,.13]
+    ]);
+    socket.position.copyFrom(tie);
+    socket.rotationQuaternion = BABYLON.Quaternion.FromUnitVectorsToRef(V3.Up(), axis, new BABYLON.Quaternion());
+    const root = tie.subtract(axis.scale(.92));
+    const port = new V3(x, root.y+3.1, Z1+.02);
+    const path = BABYLON.Curve3.CreateCubicBezier(port, port.add(new V3(0,0,-5)),
+      root.subtract(axis.scale(3.4)), root.add(axis.scale(.09)), 12).getPoints();
+    const skin = path.map((_,i) => [i,.55,steel,.74]);
+    K.put("socketSupports", coupling("conduit",skin,path));
+    function band(i, profile) {
+      const m = coupling("conduitBand",profile);
+      m.position.copyFrom(path[i]);
+      m.rotationQuaternion = BABYLON.Quaternion.FromUnitVectorsToRef(V3.Up(),
+        path[i+1].subtract(path[Math.max(0,i-1)]).normalize(), new BABYLON.Quaternion());
+      K.put("socketSupports",m);
+    }
+    band(0, [[0,1.14],[.38,1.14,steel,.55],[.38,.84,ferrule,.94],[.79,.84,vents,.78],[.85,.49,steel,.84]]);
+    for (const i of [4,8,11]) band(i, [[-.15,.5],[-.12,.63,steel,.6],[.12,.63,ferrule,1],[.15,.5,steel,.8]]);
+    const target = crts[crts.length - (x > 0 ? 1 : 2)];
+    const p = { meshes: [rope.mesh, cl, socket], rope, on: false, wetT: 0, n: 0, dry: py - len > WL + 1, vz: 0 };      // dry: its end clears the water
     p.end = () => rope.P[N];
-    p.go = () => { if (p.on) return false; p.on = true; rope.b = null; K.sfx("snap"); const e = p.end(); K.spark(e.x, e.y, e.z, 3, true); return true; };
-    p.settle = () => { p.on = true; rope.b = null; p.n = 99; rope.P.forEach((q, i) => { q.set(x, py - len * i / N, pz); rope.prev[i].copyFrom(q); }); };
+    let tension = 0;
+    function release() {
+      rope.b = null; K.sfx("snap");
+      const e = p.end();
+      K.spark(e.x, e.y, e.z, 3, true);
+      // Let the slab's initial burst leave the shared emitter first.
+      if (!reducedMotion?.matches) {
+        K.tween(.18, () => {}, () => K.dustFall(x, root.y-.8, root.z, 16, .45, -3));
+      }
+    }
+    p.go = () => {
+      if (p.on) return false;
+      p.on = true;
+      if (reducedMotion?.matches) release();
+      else tension = .36;
+      return true;
+    };
+    p.settle = () => { tension = 0; p.on = true; rope.b = null; p.n = 99; rope.P.forEach((q, i) => { q.set(x, py - len * i / N, pz); rope.prev[i].copyFrom(q); }); };
     p.step = (dt, t) => {
+      // Wind the head back slightly faster than the ferrule slides out.
+      if (tension > 0) {
+        tension = Math.max(0, tension - dt);
+        const k = K.ease(1 - tension / .36);
+        rope.a = top.add(axis.scale(.34*k));
+        rope.b = tie.add(axis.scale(.18*k));
+        if (!tension) { rope.a = top; release(); }
+      }
       rope.step(dt, t);
-      const e = p.end(), d = e.subtract(rope.P[N - 1]).normalize();          // the clamp: on the end, along the last link
+      const e = p.end(), d = !rope.b ? e.subtract(rope.P[N - 1]).normalize() : axis.scale(-1);          // the clamp: on the end, along the last link
       cl.position.copyFrom(e.subtract(d.scale(0.35))); cl.rotationQuaternion = BABYLON.Quaternion.FromUnitVectorsToRef(V3.Up(), d.scale(-1), cl.rotationQuaternion || new BABYLON.Quaternion());
-      if (!p.on) return;
+      if (rope.b) return;
       const v = rope.vel(N, dt), sp = Math.hypot(v.x, v.z); p.vz = v.z;
       if (!p.by && sp > 2.5 && V3.Distance(e, eyeNow) < 3.6) { p.by = true; K.sfx("fall"); K.sfx("surge"); K.fx.shake = Math.max(K.fx.shake, 0.35); K.fx.kick = Math.max(K.fx.kick, 0.08); }      // v38: it goes past your head
-      if (sp > 1.2) {                    // its weight through a TV: off the plinth it goes, the way the cable is swinging
-        crts.forEach((c) => { if (!c.knocked && Math.abs(e.x - c.body.position.x) < 0.85 && Math.abs(e.z - c.body.position.z) < 0.7 && e.y < c.body.position.y + 0.6 && e.y > c.body.position.y - 1.2) knock(c, true, v.z < 0 ? -1 : 1); });
+      // Each clamp sweeps its own last screen. A long frame can skip the contact plane.
+      if (!target.knocked && v.z < 0 && e.z <= target.z + .65) knock(target, true, -1);
+      // Sample by distance along the low arc, independent of the frame rate.
+      // The left clamp clears the water, so its pressure wake is fainter.
+      if (sp > 3 && e.y < py-len+.85 && Math.abs(e.z-(p.wakeZ ?? Infinity)) > 1.1 && !reducedMotion?.matches) {
+        p.wakeZ = e.z;
+        const strength = Math.min(1,sp/12) * (p.dry ? .045 : .105);
+        water.disturb(e.x,e.z,strength,p.dry ? 1.1 : .78);
       }
       p.wetT -= dt;
       if (e.y < py - len * 0.95 && sp > 2 && p.wetT <= 0) { p.wetT = 0.5; if (!p.dry) { wet(e.x, e.z, false); K.sfx("splash"); } if (onLow) onLow(p, p.n++); }
@@ -597,10 +795,7 @@ BETH_ROOM(3, function (K) {
     return p;
   }
   const SWL = 22, swing = pendulum(2.6, -33.6, BZ - 13, SWL, -1.15);       // the first: goes when she wakes
-  // THE SECOND ONE. Tied back beyond her, over the left row of screens. It goes when the red opens: you are about 15 m
-  // short of her, so it comes down out of the dark toward you, its weight at head height, knocks the last screen on
-  // the left off its plinth (it spits, tips over, goes into the water) and swings past you on your left. It is
-  // shorter than the first so its end clears the plinths and the water: x -2 keeps it inside a phone's narrow view.
+  // The shorter left cable releases after the right screen falls, as the slit opens.
   const swing2 = pendulum(-2.0, -33.6, BZ - 7, 20.6, -1.0, (p, n) => {
     if (n === 0 || n === 1) { K.fx.shake = Math.max(K.fx.shake, 0.22); K.sfx("fall"); }
   });
@@ -681,7 +876,7 @@ BETH_ROOM(3, function (K) {
     skyM.emissiveColor.copyFrom(col.skyBase.scale(st));
     if (redT >= 9) finRed.forEach((m) => (m.alpha = Math.random() < 0.06 * I ? 0.15 : 1));
   }
-  let liftDust = 0, slitT = 0, eyeNow = new V3(0, 0, 0);
+  let liftDust = 0, eyeNow = new V3(0, 0, 0);
 
   // ---------------- her screen and the film ----------------
   let beat = 0, waveT = -1, redT = 0, ringT = 0, rings = 0;      // the beat of nothing before she wakes; the wave down the avenue; the red spreading
@@ -692,7 +887,7 @@ BETH_ROOM(3, function (K) {
       videoTex = new BABYLON.VideoTexture("bvid", S.video, scene, false, true, BABYLON.Texture.NEAREST_SAMPLINGMODE, { autoPlay: false, loop: true, muted: true, autoUpdateTexture: true });
       if (kitCRT) { videoTex.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; videoTex.vScale = -1; }
       videoTex.video.playsInline = true;
-      videoTex.video.addEventListener("error", () => { videoTex = null; screenM.emissiveTexture = screenT; filmM.emissiveTexture = screenT; });
+      videoTex.video.addEventListener("error", () => { videoTex = null; filmM.emissiveTexture = screenT; });
     } catch (e) { videoTex = null; }
   }
   function drawFilm(g, s) {        // the placeholder film: the mark, still, a pale inverted cross breathing light in the dark
@@ -734,18 +929,30 @@ BETH_ROOM(3, function (K) {
   function play() {
     awake = true; vidT = 0; waveT = 0; K.sfx("power"); ringF.setEnabled(true); swing.go(); if (!K.did("h_slab")) K.once("h_slab", true, slabGo); if (S.lines && S.lines.near) K.say(S.lines.near);
     if (videoTex) {
-      const v = videoTex.video; screenM.emissiveTexture = videoTex; filmM.emissiveTexture = videoTex;
+      const v = videoTex.video; filmM.emissiveTexture = videoTex;
       v.currentTime = 0; v.muted = !(window.SOUND && SOUND.on);
-      const p = v.play(); if (p && p.catch) p.catch(() => { videoTex = null; screenM.emissiveTexture = screenT; filmM.emissiveTexture = screenT; });
+      const p = v.play(); if (p && p.catch) p.catch(() => { videoTex = null; filmM.emissiveTexture = screenT; });
     }
   }
   const setSlit = (k) => { slit.scaling.x = 1 + 7 * k; streak.scaling.x = 1 + 4 * k; slitH.visibility = 0.5 + 0.5 * k; if (redL) redL.intensity = red0 + 1.8 * k; };
-  // the room answers the red: the ceiling cross dims, the air reddens, the blades light pair by pair toward the door
+  // Give the nave its own cue before the first skip. The threshold still
+  // controls the ceiling, water and red wash. Collapse takes over the lamps.
+  let bladeTime = 0;
+  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+  function lightBlades(dt, z) {
+    if (bladeTime >= 2 || (!bladeTime && z < FINS[2].z + BAY/2 && !slitOpen)) return;
+    bladeTime = slitOpen ? 2 : Math.min(2, bladeTime + dt);
+    const stagger = reducedMotion?.matches ? 0 : .18;
+    finRed.forEach((m, i) => {
+      const age = bladeTime - (FINS.length - 1 - i) * stagger;
+      m.alpha = Math.max(0, Math.min(1, age / .5));
+    });
+  }
+
   function redStep(dt) {
     redT += dt;
     const k = Math.min(1, redT / 3.5); K.fx.red = k;
     skyM.emissiveColor.set(0.93 * (1 - 0.16 * k), 0.97 * (1 - 0.42 * k), 1 - 0.4 * k);      // dimmer and warmer, never darker than the air round it
-    finRed.forEach((m, i) => (m.alpha = Math.max(0, Math.min(1, (redT - 0.1 - (FINS.length - 1 - i) * 0.22) / 0.35))));      // v35: sooner and full (was 0.6 s in, 0.55 s apart, 0.9)      // pair by pair from her back toward you: you watch it come
     if (rings < 5 && (ringT -= dt) <= 0) {               // rings out from her plinth
       ringT = 0.7; rings++;
       for (let a = 0; a < 6; a++) { const p = { x: Math.sin(a * 1.047 + rings) * 2.6, z: BZ + Math.cos(a * 1.047 + rings) * 2.6 }; water.disturb(p.x, p.z, 0.12, 0.5); if (a % 2 === rings % 2) K.ring(p, WL, true); }
@@ -767,7 +974,7 @@ BETH_ROOM(3, function (K) {
     spawn: { x: 0, y: HF, z: 49, a: 0 },
     kinds: {
       beth: () => {
-        if (awake) return { sfx: "static", focus: { p: screenAt(), r: 1.1, key: "her" } };
+        if (awake || beat) return null;
         const L = S.lines && S.lines.beth;
         return { sfx: "thump", glitch: true, line: L && L.length ? L[Math.floor(Math.random() * L.length)] : null };
       },
@@ -775,7 +982,8 @@ BETH_ROOM(3, function (K) {
     },
     panels: {},
     lights(merged) {
-      const meshes = [merged.hall, merged.hallMass, merged.hallCab, water.mesh, beth, fill, wire, plinth, ...crownParts, ...herRopes.map((r) => r.mesh), ...frags.map((f) => f.m), ...crtMeshes, ...bethCables.getChildMeshes(), ...rubble].filter(Boolean);
+      backplane(merged.hall);
+      const meshes = [merged.hall, merged.hallMass, merged.socketSupports, merged.hallCab, water.mesh, beth, fill, wire, plinth, ...crownParts, ...herRopes.map((r) => r.mesh), ...frags.map((f) => f.m), ...crtMeshes, ...bethCables.getChildMeshes(), ...rubble].filter(Boolean);
       K.hemi("h4", new C3(0.72, 0.77, 0.86), new C3(0.24, 0.26, 0.31), 0.8, meshes);
       const top = new BABYLON.DirectionalLight("hTop", new V3(0, -1, 0.12), scene);
       top.intensity = 0.3; top.diffuse = new C3(0.8, 0.88, 1); top.specular = new C3(0.5, 0.55, 0.65); top.includedOnlyMeshes = meshes;
@@ -813,6 +1021,7 @@ BETH_ROOM(3, function (K) {
         waveT += dt;
         votives.concat(crts).forEach((c) => { if (!c.film && waveT > (BZ - c.z) / 86 * 2.2) { c.film = c.on = true; c.glass.material = filmM; if (c.h) c.h.visibility = 0.8; if (c.h) K.sfx("click"); } });
       }
+      lightBlades(dt, e.z);
       if (slitOpen && redT < 9) redStep(dt);
       // the signal: light at the door, heavy just before she wakes, nothing once she has
       K.fx.noise = awake || beat > 0 ? 0 : 0.07 + 0.93 * Math.pow(Math.max(0, Math.min(1, (BZ - Z0 - 4 - dist) / (BZ - Z0 - 4 - WAKE))), 1.7);
@@ -820,18 +1029,19 @@ BETH_ROOM(3, function (K) {
       // (every bay is alike), so for a while she does not come nearer. All of it lets go the moment the signal cuts.
       K.fx.warp = Math.max(0, (K.fx.noise - 0.22) / 0.78);
       if (!awake && beat <= 0 && skips < 2 && e.z > 101 && e.z < 104 && Math.abs(e.x) < 6) { skips++; K.fx.shift = -BAY; K.fx.kick = 0.16; K.sfx("static"); }
-      K.fx.pace = awake ? 0.62 : 1;                           // and once she is awake you come on slowly
-      if (slitOpen) slitT += dt;
-      // v38: the drum does not go until two screens are off their plinths (or 9 s after the red)
-      const downTVs = crts.reduce((n, c) => n + (c.knocked ? 1 : 0), 0);
-      if (slitOpen && liftK < 1 && (liftK > 0 || (dist < OPEN + 3 && (downTVs >= 2 || slitT > 9)))) { if (!liftK) { K.sfx("stone"); K.sfx("low"); K.fx.shake = 0.3; } liftK = Math.min(1, liftK + dt / 5.5); setLift(liftK, dt); }      // v35: 5.5 s (was 3.4): the drum goes ~2.5 s in, after the rumble
+      K.fx.pace = awake && !shown ? .26 : 1;                           // and once she is awake you come on slowly
+      if (awake && liftK < 1 && crts.at(-1).knocked && crts.at(-2).knocked) {
+        if (!liftK) { K.sfx("stone"); K.sfx("low"); K.fx.shake = .3; }
+        liftK = Math.min(1, liftK + dt / 5.5);
+        setLift(liftK, dt);
+      }
       fragStep(dt);
       if (beat > 0 && (beat -= dt) <= 0) play();
       liveAcc += dt; if (liveAcc > 0.1) { liveAcc = 0; drawLive(t); }
       // her
       near = Math.max(0, Math.min(1, (WAKE + 30 - dist) / 30));
       if (!awake && dist < WAKE) wake();
-      if (awake && !swing2.on && (e.z > 125 || vidT > 7)) { swing2.go(); K.dustFall(-2.0, -34, BZ - 7, 40, 1.5, -4); K.sfx("stone"); K.sfx("snap"); }      // v38: the second cable goes as you come up toward it (z 131), so its weight comes down past you on your left
+      if (awake && !swing2.on && crts.at(-1).knocked && vidT >= 3.65) { swing2.go(); K.sfx("stone"); }
       if (awake) { vidT += dt; if (!slitOpen && (vidT > 4 || dist < OPEN || (!videoTex && vidT >= VLEN))) openSlit(false); }      // the red opens a few seconds after she wakes, while the blades are still ahead of you
       scrAcc += dt; if (scrAcc > 0.1) { scrAcc = 0; if (!(awake && videoTex)) drawScreen(); }
       glowK += ((awake ? 1 : near * 0.25) - glowK) * Math.min(1, dt * 1.5);

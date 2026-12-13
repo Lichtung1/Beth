@@ -18,6 +18,10 @@ Keep nearest sampling, Auto 300 → 240 → 200 short-side pixels, 5 bits per ch
 
 On iPhone, skip optional tap-to-focus. Keep puzzle panels, room lenses and authored camera beats. Scope gesture suppression to the gameplay canvas. Preserve browser zoom elsewhere. Release interrupted drags and clear focus on panel close, orientation change or app suspension.
 
+Keyboard and stick turns stop on release. Touch drag uses 2.2 radians per screen width. Preserve precise aiming near the hymnal and mains.
+
+Room meshes use Babylon camera layers. Warm all rooms before narrowing the camera mask. Keep the tunnel and moving door visible from both sides. Use the same mask for rendering and picks. Leave puzzles, animation and sound running when a room is hidden.
+
 ## Where to edit
 
 | Concern | Primary source |
@@ -59,9 +63,9 @@ Clerestory shafts, drifting snow, organ pipes and the lit cross frame the aisle.
 
 The narrow tunnel releases the player into a deep void. Lights die along the stair. The view lifts from the treads towards a bowed broadcast screen suspended over the first landing. Its scale rules out hand-operated controls. Keep the small maker credit on the lower bezel and preserve the active area.
 
-The exposed flight begins at tread 100. The stairwell builds the treads and risers as one mesh. Thick sloping slabs carry the side flights out from the central spine. Continuous concrete caps frame four openings per side on the upper run and three on each returning flight. Keep the shaft of light on the spine, screen reveal and sightlines into both bays clear. The legacy `mass` override would put stepped barriers back through these openings.
+The exposed flight begins at tread 100. The camera leaves the screen at tread 132 and settles on the stairs by 146. The stairwell builds the treads and risers as one mesh. Thick sloping slabs carry the side flights out from the central spine. Continuous concrete caps start where the stair passes below the soffit and frame five openings per side on the upper run and three on each returning flight. Keep the shaft of light on the spine, screen reveal and sightlines into both bays clear. The legacy `mass` override would put stepped barriers back through these openings.
 
-The eight tread variants in `TEX.treads()` concentrate wear at the lip and leave damp corners by the walls. Timber impressions follow the long faces. On the equipment atlas, retain the crown oil tracks, inspection marks, cable clamps and bottom strip of mineral deposits shared by the flooded plinths and pier feet.
+The eight tread variants in `TEX.treads()` concentrate wear at the lip and leave damp corners by the walls. Keep broad concrete pours and tie holes without fine horizontal ridges. On the equipment atlas, retain the crown oil tracks, inspection marks, cable clamps and bottom strip of mineral deposits shared by the flooded plinths and pier feet.
 
 The Mill adds two recessed, counter-rotating drums behind hanging CRTs. Each turns around its local X axis. Nine broad pitched vanes pass a fixed stepped bearing. Keep one ochre blade per rotor, a worn leading edge and a dark recess. Check both front and oblique views through the hanging screens. The low rumble starts once during descent. The nearest suspended CRTs lean into the aisle as blades pass, and dust moves sideways in the screen beam. Reduced motion skips both added effects. A filtered layer of the drone follows distance to the bays and fades by the server floor. The machinery belongs in peripheral vision. Keep the glass, stair edge and next landing readable. The old `w_descent` shell can cover the openings if its `descent` mesh override is re-enabled.
 
@@ -77,7 +81,7 @@ Approach a row to see its two shutters open slightly out of step. Walk beyond it
 
 ### The answering rack
 
-After B-SIDE, the same saved flag that enables the boot prints also arms rack 07. Walking forward off the final flight gives one soft relay click and a warm pulse through the shutters. The leaves part slightly and settle before the ordinary row stroke. The normal stroke takes priority if the player rushes ahead. Reduced motion retains the light and sound only. The moment can be missed. Backtracking never replays it in the same visit. Reset clears the return flag.
+After B-SIDE, the same saved flag that enables the boot prints also arms rack 07 and turns the second right pew towards the door. Walking forward off the final flight gives one soft relay click and a warm pulse through the shutters. The leaves part slightly and settle before the ordinary row stroke. The normal stroke takes priority if the player rushes ahead. Reduced motion retains the light and sound only. The moment can be missed. Backtracking never replays it in the same visit. Puzzle progress lasts for one run. Settings survive every load. Reopening and the automatic B-SIDE reload retain the return flag. Manual refresh clears it. Menu → Rooms → Reset progress also clears the return flag.
 
 ## Reliquary
 
@@ -93,15 +97,19 @@ The shrine sits under a light well between fluted piers. Perforated uprights, an
 
 The player faces the right wall when the mains close-up drops away. On success the meter identifies the Hall. After the panel closes, the line “a door opens behind the shrine” accompanies a relay click. Two cold silver strips illuminate the recessed portal. Light falls along both aisles and low mist rolls out with the candle draught. Leave the player in control.
 
-The route stays lit on return. Restore the open shutter and steady light without the line, mist or sound. Reduced motion keeps the steady guidance and omits the mist and breaker flicker. Test muted from the panel and both approaches. Failed loads must leave the route dark.
+The route stays lit on return, including the lamp across the lintel. Restore the open shutter and steady light without the line, mist or sound. Reduced motion keeps the steady guidance and omits the mist and breaker flicker. Test muted from the panel and both approaches. Failed loads must leave the route dark.
 
 ## Hall and return
 
 **Room 3 · `js/rooms/hall.js`, `js/water.js` and `js/main.js`**
 
-The flooded nave narrows towards Beth under a cross of daylight. Passing screens wake. Static builds, drops into silence and gives way to the awakening. Preserve the falling mechanism, fracture, water response and red threshold. The ending leads to B-SIDE and a reload into the snow. The Hall is the payoff, with no additional combination puzzle.
+The flooded nave narrows towards Beth under a cross of daylight. Passing screens wake. Halfway between the third and fourth pairs of pillars (Z = 90.5), the red blade lights run from Beth towards the entrance. All nine pairs reach full brightness within two seconds, before the first skip. Reduced motion fades them together. The water rings, ceiling change and red wash still wait for the threshold. Static builds, drops into silence and gives way to the awakening. Ease walking to 26% of Hall speed at the first swing. Each clamp knocks down one screen. The second impact releases the overhead mechanism, then the ring draws the player forward. The ending leads to B-SIDE and a reload into the snow. The Hall is the payoff, with no additional combination puzzle.
 
-The flooded aisle repeats the Reliquary’s equipment language. Service panels and tide marks sit over the original plinths. Hall CRTs share a separate casing geometry so the shrine keeps its UVs. The six yoke sockets stay overhead when the banded cable head falls. Keep the leads seated through the first lurch and preserve the water impact.
+The flooded aisle repeats the Reliquary’s equipment language. Service panels and tide marks sit over the original plinths. Hall CRTs share a separate casing geometry so the shrine keeps its UVs. The six yoke sockets stay overhead when the banded cable head falls. Keep the leads seated through the first lurch and preserve the water impact. The two pendulum plugs rest in recessed sleeves carried by the rear wall. Keep their supports in `socketSupports` because the imported `hallMass` predates the brackets. The cable draws taut for 0.36 seconds before it releases, leaving a dark opening and a little dust. Reduced motion skips the wind-up and dust. Recessed circuit traces run across the far wall behind the sockets.
+
+Disable optional Beth focus at the silence before awakening. The pull looks up through 18 m of rising binary. Keep the particle sheet upright with `digT.update(false)` and the cylinder with `flameT.update(true)`.
+
+Keep walking and backing up available through the drum tracking shot until the ring takes over. Check with forward held and with a deflected touch stick.
 
 Keep Beth’s roughly nine-metre body, veil and `beth_wire` aligned at the feet. Check the silhouette during motion and fracture. Test the offline fallback separately from hosted video.
 
@@ -132,6 +140,6 @@ v47 passed targeted Chromium checks for local and hosted entry, movement, camera
 - [ ] Test iPhone Safari in portrait and landscape. Double-tap and drag, interrupt a touch, background and resume. Check Beth focus stays off, the mains and CRT panels work and zoom remains available outside gameplay. Repeat desktop focus and release.
 - [ ] Test the shrine muted, including underload, overload, success, reduced motion and restored progression. Verify both routes behind the shrine and channel 7.
 - [ ] Recheck the v42 repairs. Block a font, deny audio startup and separately block `js/world.js`. Fonts should fall back, play should continue silently, and restoring the script then pressing Retry should recover. Log the browser, URL, last stage and first error on failure. The original reported stall had no confirmed single cause.
-- [ ] Walk through the entrance, turn back and re-enter. Run the entire route without teleporting. Check saved progression and the second visit separately.
+- [ ] Walk through the entrance, turn back and re-enter. Run the entire route without teleporting. Check backtracking, fresh puzzles after reopening and the second visit separately.
 - [ ] Pan across the snow, screens and dark water. Check for crawling dither, clipping, soft glyphs, flashing edges, lost shadows or black frames. Compare Chromium, Firefox and a physical phone.
 - [ ] Save matching screenshots and performance readings outside the release folder. Keep the last playable ZIP. Record what passed and what remains untested.

@@ -19,8 +19,8 @@
    the upper monitors die with it, the middle ones with the slit; the lowest stay, with the door. */
 BETH_ROOM(1, function (K) {
   const { scene, S, V3, C3 } = K, ST = K.stair, mesh = BABYLON.MeshBuilder;
-  const wallM = K.mat("descentC", { tex: K.panels(47, { bands: 4, streaks: 20, shuttering: true }), color: new C3(0.74, 0.82, 1), spec: new C3(0.12, 0.13, 0.16), pow: 30 });
-  const massM = K.mat("descentMass", { tex: K.panels(53, { bands: 2, streaks: 6, shuttering: true }), color: new C3(0.42, 0.47, 0.6), spec: new C3(0.3, 0.33, 0.4), pow: 48 });   // the block: darker, smoother
+  const wallM = K.mat("descentC", { tex: K.panels(47, { bands: 4, streaks: 20 }), color: new C3(0.74, 0.82, 1), spec: new C3(0.12, 0.13, 0.16), pow: 30 });
+  const massM = K.mat("descentMass", { tex: K.panels(53, { bands: 2, streaks: 6 }), color: new C3(0.42, 0.47, 0.6), spec: new C3(0.3, 0.33, 0.4), pow: 48 });   // the block: darker, smoother
   K.part("descent", wallM); K.part("mass", massM); K.part("stacks", K.dark);
   const T = (...a) => K.slab("descent", ...a, 4), M = (...a) => K.slab("mass", ...a, 4);
 
@@ -110,12 +110,16 @@ BETH_ROOM(1, function (K) {
   const first = (ST.z(0)-ZB)/ST.RUN;
   M(-MX,MX,SF,YA-.65,Z0+1,ZA);
   pour("mass",-MX,MX,ZB,ZA,ST.y(first)-.65,YA-.65,(ST.y(first)+YA)/2-.65-SF,true);
-  flight(-1.3,1.3,ST.z(100),ST.y(100),ST.NS-100,-ST.RUN,ST.RISE);
+  const exposed = 100;
+  // At the first tread below the soffit, recess the cap into the tunnel
+  // return. The top is still buried here, but the sill closes the gap.
+  const railStart = Math.floor((ST.y(0)-CEIL)/ST.RISE);
+  flight(-1.3,1.3,ST.z(exposed),ST.y(exposed),ST.NS-exposed,-ST.RUN,ST.RISE);
   T(-FX,FX,YA-.84,YA,Z0+1,ZA);
   T(-FX,FX,YB-.84,YB,ZB,ZB1);
   for (const s of [-1,1]) {
     const X = (a,b) => s<0 ? [-b,-a] : [a,b];
-    parapet(...X(1.3,1.56),ST.z(117),ZA,ST.y(117),YA,4);
+    parapet(...X(1.31,1.56),ST.z(railStart),ZA,ST.y(railStart),YA,5);
     parapet(...X(FX-.15,FX+.23),ZA,ZB,YA,YB,3);
     for (const [z0,z1,y] of [[Z0+1,ZA,YA],[ZB,ZB1,YB]]) {
       T(...X(FX-.15,FX+.23),y-.84,y+1.02,z0,z1);
@@ -152,7 +156,7 @@ BETH_ROOM(1, function (K) {
   const ribs = leaves.map((l, i) => [0.9, 2.1, 3.3].map((y) => { const r = K.box(null, 2.6, 0.12, 0.62, 0, y - 2.3, 0); r.material = K.dark; r.parent = l; r.isPickable = false; return r; })).flat();
   const seamM = glowM("seamM", GREEN), seam = plane(0.07, 4.6, 0, SF + 2.3, 20.22, seamM), seamH = halo(new C3(0.06, 0.26, 0.14), 1.6, 6.5, 0, SF + 2.3, 20.1);
   let doorK = 0, doorWant = 0;
-  K.relDoor = { get k() { return doorK; } };
+  K.relDoor = { get k() { return doorK; }, meshes: [...leaves, ...ribs, seam, seamH] };
 
   // ---------------- walking ----------------
   K.W(-FX + 0.3, FX - 0.3, Z0 + 1.4, ZA, YA);
@@ -373,7 +377,7 @@ BETH_ROOM(1, function (K) {
   }
   // v37 THE WAY DOWN, one look from the top of the altar stair to landing A (going down; going back up it is level):
   // in the tunnel the view hangs low, on the treads (0.55 rad); from step 100 to 124, as the tunnel lets you out into
-  // the void, it lifts slowly onto THE SCREEN, and holds on it all the way down to the landing (tipping up to it, at
+  // the void, it lifts slowly onto THE SCREEN, then returns to the steps before the landing (tipping up to it, at
   // most 0.42, as you come under it).
   const smooth = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); };
   K.look({ when: (x, y, z) => Math.abs(x) < 1.4 && z > ZA + 0.05 && z < ST.z(2) && y - 1.65 > YA + 0.25 &&
@@ -382,7 +386,7 @@ BETH_ROOM(1, function (K) {
     Math.abs(y - 1.65 - ST.y((ST.z(0) - z) / ST.RUN)) < ST.RISE * 1.25, p: (x, y, z, a) => {
     if (Math.cos(a) > 0.3) return null;                                        // facing back up the stair
     const i = (ST.z(0) - z) / ST.RUN, scr = bigOn ? Math.max(-0.42, -Math.atan2(BY - y, Math.max(0.5, z - BZf))) : 0.3;
-    const k = smooth(100, 124, i), land = smooth(144, 152.5, i);                // v38: the last four steps come down onto the landing
+    const k = smooth(100, 124, i), land = smooth(132, 146, i); // give the walker eight full treads to see the turn
     return (0.55 * (1 - k) + scr * k) * (1 - land) + 0.38 * land;
   } });
   // On landing A the view is level. Turned round toward a side flight, it tips down as you come up to the top of it
@@ -538,6 +542,13 @@ BETH_ROOM(1, function (K) {
       fallStep(dt, t, e);
       { const on = Math.abs(e.y - 1.65 - YA) < 0.6 && e.z < ZA - 0.4 ? 1 : 0; if (on && !camYou) { visitorTime=t; K.sfx("static"); K.fx.kick = Math.max(K.fx.kick, 0.08); } camYou = on; youX = e.x; youZ = e.z; }
       const y = ctx.eye.y - 1.65, k = Math.min(1, dt * 1.2);
+      // A distant joint gives way across the CRT beam on the first descent.
+      const tread = (ST.z(0)-e.z)/ST.RUN;
+      K.once("beamDust", Math.abs(e.x)<1.35 && tread>=121 && tread<128 &&
+        Math.abs(y-ST.y(tread))<ST.RISE*1.25 && ctx.camera.getForwardRay().direction.z<-.3, () => {
+        K.sfx("stone");
+        if (!reduced?.matches) K.dustFall(3.6, CEIL-.3, BZf+6, 44, .8, -4);
+      });
       // the cross comes up out of the snow just as you come out of the ceiling, and holds while you come down toward it
       // (its 16 s cycle used to run on its own, so you could walk the whole stair and never see it). Once each way down.
       if (!markSet && e.z < ST.z(108) && e.z > ST.z(118) && y > YA) { const c = (t - markOff) % 16; if (c < 5 || c > 12) markOff = t - 4.7; markSet = true; }

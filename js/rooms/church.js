@@ -251,7 +251,9 @@ BETH_ROOM(0, function (K) {
     const i1 = Math.min(CUT, i0 ? i0 + 10 : 13), zHi = stepZ(i0), zLo = stepZ(i1), yHi = stepY(i0), yLo = stepY(i1);
     const top = k ? yHi + HEAD + 0.4 : -1, bottom = zLo < 6.2 ? -30 : yLo - 0.6;
     [-1, 1].forEach((sg) => A(sg < 0 ? -1.8 : 1.3, sg < 0 ? -1.3 : 1.8, bottom, top, zLo, zHi));
-    if (k) A(-1.3, 1.3, yHi + HEAD, top, zLo, zHi);
+    // The first ceiling panel ends inside the floor slab. Recess its end
+    // face behind the exposed lip of the altar opening to prevent z-fighting.
+    if (k) A(-1.3, 1.3, yHi + HEAD, top, zLo, k === 1 ? OZ0 - .12 : zHi);
     if (i1 < CUT) {                                                                            // the drop to the next ceiling, and its light
       const y0 = yLo + HEAD, y1 = k ? yHi + HEAD : -1;
       if (y1 - y0 > 0.5) { A(-1.3, 1.3, y0, y1, zLo, zLo + 0.4); const b = [1, 0.62, 0.36][Math.min(2, k >> 2)], m = lightM(new C3(0.8 * b, 0.87 * b, b)), h = K.halo(new C3(0.16 * b, 0.19 * b, 0.27 * b), 1); h.scaling.set(4.2, 1.5, 1); h.position.set(0, y0 + 0.35, zLo + 0.47);
@@ -262,7 +264,7 @@ BETH_ROOM(0, function (K) {
   A(-1.3, 1.3, -29, stepY(107) + HEAD + 0.4, stepZ(CUT) - 0.4, stepZ(CUT));                    // end of the tunnel, above the stairwell ceiling
   A(-1.3, 1.3, -30, stepY(91) - 0.5, 6, 6.4);
   // Each light ahead of you falters as you come down toward it and goes out when you are nearly under it.
-  // From the second one on, the dark it leaves shows a word (SITE.writing), in order: each new word is said; at the last, the whole line.
+  // From the second one on, the dark it leaves shows a word (SITE.writing), in order. Caption the complete sentence once.
   const words = S.writing && S.writing.length ? S.writing : [];
   const setLight = (d, k) => { if (d.k === k) return; d.k = k; d.m.emissiveColor.set(0.8 * d.b * k, 0.87 * d.b * k, d.b * k); d.h.visibility = k; };
   function killLight(d, j) {
@@ -272,7 +274,9 @@ BETH_ROOM(0, function (K) {
     PX.text(g, words[i].toUpperCase(), 128, 34, { font: PX.LABEL, size: 40, color: "#dfe8f6", align: "center" });
     const m = K.glow("stairWord" + i, C3.Black()); m.emissiveTexture = K.dyn(c); m.opacityTexture = m.emissiveTexture; m.alpha = 0; m.fogEnabled = false;
     glowPlane(2.4, 0.6, 0, d.y + 0.62, d.z, Math.PI, m);
-    K.tween(0.9, (k) => (m.alpha = k)); K.say(i === words.length - 1 ? words.join(" ") : words[i], i === words.length - 1 ? 4 : 2.2);   // only the new word; the last one, the whole line once
+    K.tween(.9, k => { m.alpha = k; }, () => {
+      if (i === words.length - 1) K.say(words.join(" "), 4);
+    });
   }
   // v38: strictly one at a time, in order: only the next light still on falters, it goes out 7 m ahead of you, and
   // never within 1.1 s of the last one (v35's 9 m put out the first two at once and then ran two lights ahead of you)
@@ -326,7 +330,7 @@ BETH_ROOM(0, function (K) {
   // THE LOOP. After the ending you stand outside again. The door is shut: two steel leaves. Your own prints lead
   // up the forecourt and the podium to it; none come back. Inside, the organ's note, far off. Come close and the
   // leaves grind apart again (K.loop is called from main.js when the B-SIDE sheet closes).
-  const doorM = K.mat("cDoorLeaf", { color: new C3(0.2, 0.23, 0.3), spec: new C3(0.55, 0.6, 0.72), pow: 50 });
+  const doorM = K.mat("cDoorLeaf", { tex: panels(515, { bands: 3, streaks: 24 }), color: new C3(.48, .51, .58), spec: new C3(0.55, 0.6, 0.72), pow: 50 });
   const doorLeaves = [-1, 1].map((s) => { const m = K.box(null, 1.2, 6, 0.22, s * 0.6, 3, 9.62); m.material = doorM; m.setEnabled(false); return m; });
   const prints = (function () {
 
@@ -415,9 +419,34 @@ BETH_ROOM(0, function (K) {
   }
   K.look({ x: 0, y: 12.5, z: 11.5, r: 24, up: 0.55, when: (x, y, z) => open && y > 0 && z < 31 && z > 11.6 });        // going back out, you see what sounded
 
-  // benches
+  // Precast pews. Two deep transverse webs carry the cantilevered ends.
+  // A single battered upstand leaves the sitter clear at seat height.
+  K.part("pewCast", K.mat("pewCast", {
+    tex: panels(514, { bands: 2, streaks: 8 }), color: new C3(.57,.62,.69),
+    spec: new C3(.08,.09,.11), pow: 18
+  }));
   const benches = [15.5, 18.5, 21.5, 24.5, 27.5];
-  benches.forEach((z) => [-3.6, 3.6].forEach((x) => { K.box("pew", 4.4, 0.1, 0.55, x, 0.5, z); K.box("pew", 0.12, 0.45, 0.5, x - 1.9, 0.225, z); K.box("pew", 0.12, 0.45, 0.5, x + 1.9, 0.225, z); }));
+  benches.forEach((z) => [-3.6, 3.6].forEach((x) => {
+    // The second right pew turns back towards the door on the return visit.
+    const facing = K.opts.returning && x > 0 && z === benches[1] ? -1 : 1;
+    K.box("pewCast", 4.4, .18, .66, x, .46, z - .04*facing, 0, 2.2);
+    for (const side of [-1, 1]) K.box("pewCast", .32, .37, .54, x + side * 1.9, .185, z, 0, 2.2);
+    const back = mesh.CreateBox("pewBack", { width: 4.4, height: .48, depth: .14 }, scene);
+    const pos = back.getVerticesData("position"), uv = [];
+    for (let i = 0; i < pos.length; i += 3) {
+      // Cast the rear face on a slope and leave a flat bearing on the slab.
+      if (pos[i+1] > 0) pos[i+2] -= .07;
+      uv.push((pos[i]+x+pos[i+2])/2.2, (pos[i+1]+.79+pos[i+2]+z)/2.2);
+    }
+    back.setVerticesData("position", pos);
+    back.setVerticesData("uv", uv);
+    const normals = [];
+    BABYLON.VertexData.ComputeNormals(pos, back.getIndices(), normals);
+    back.setVerticesData("normal", normals);
+    back.position.set(x, .79, z - .3*facing);
+    if (facing < 0) back.rotation.y = Math.PI;
+    K.put("pewCast", back);
+  }));
 
   // Cast the rib shadows onto the long side walls. All other faces sample
   // the white border. UVs stay independent of the concrete's repeating grain.
@@ -429,10 +458,24 @@ BETH_ROOM(0, function (K) {
       else uv.push(.008,.008);
     }
     wall.setVerticesData("uv2",uv);
+    // Snow bounce under the organ loft. Keep the altar light slot free.
+    const colors = wall.getVerticesData("color");
+    if (colors) {
+      for (let i=0; i<p.length; i+=3) {
+        const x=Math.abs(p[i]), y=p[i+1], z=p[i+2];
+        if (z<10 || z>12.75 || y<0 || y>6.85 || x>4.15) continue;
+        const bounce=(1-y/9)*(1-x/6)*(1-.16*(z-10));
+        for (let c=0; c<3; c++) colors[i/3*4+c] *= 1+2.6*bounce;
+      }
+      wall.setVerticesData("color", colors);
+    }
     const c=TEX.canvas(512,256),g=c.getContext("2d"),img=g.createImageData(512,256);
     const sat=t=>Math.min(1,Math.max(0,t)), rng=TEX.rng(885);
     for(let i=0;i<512;i++){
       const z=10+(i/512-.04)*36/.92, damp=rng()*.14;
+      // Water collects at the two sill corners flanking each concrete pier.
+      const joint=Math.abs(Math.abs((z-13.4)%6-3)-.4);
+      const run=sat(1-joint/.56), length=run*(1.6+32*damp);
       for(let j=0;j<256;j++){
         const y=(1-j/256-.04)*16/.92, o=(j*512+i)*4;
         const rib=Math.abs(((z-11.95+.29*(y-6))%6+6)%6-3);
@@ -440,7 +483,10 @@ BETH_ROOM(0, function (K) {
         const base=sat(1-y/1.55), eave=sat(1-Math.abs(y-6)/2.6);
         const k=i<8?1:(1-.38*shadow)*(1-.35*eave)*(1-(.55+damp)*base)
           *(1-damp*sat(1-Math.abs(y-6)/4))*(.64+.36*sat((z-10)/3)*sat((44-z)/4));
-        img.data.set([255*k,255*k,255*Math.pow(k,.84),255],o);
+        const fall=12.6-y;
+        const stain=fall<0 || z<15 ? 0 : run*sat((length-fall)*2)*(.18+2.5*damp);
+        const salt=stain*sat(1-Math.abs(length-fall-.48)*4);
+        img.data.set([255*k*(1-stain+salt),255*k*(1-stain*1.12+salt),255*Math.pow(k,.84)*(1-stain*1.2+salt),255],o);
       }
     }
     g.putImageData(img,0,0);
@@ -459,14 +505,23 @@ BETH_ROOM(0, function (K) {
       const x=(i+.5)/16-8, z=46-(j+.5)*36/512, a=Math.abs(x);
       const dz=z-(15.5+3*Math.min(4,Math.max(0,Math.round((z-15.5)/3))));
       const seat=clamp((2.56-Math.abs(a-3.6))*3)*clamp((.86-Math.abs(dz-.09))*1.6);
-      const foot=clamp(1.45-5*Math.hypot(Math.abs(a-3.6)-1.9,dz*.6));
+      const foot=clamp(1.6-4.5*Math.hypot(Math.abs(a-3.6)-1.9,dz*.6));
       // Project the left clerestory's reveals down the shaft vector.
       const slot=(z-10.8-13.2*.22+6)%6;
       const slit=clamp((.57-Math.abs(x-1.72))*6)*clamp(Math.min(slot,5.2-slot)*6);
       const door=clamp((1.16-a)*7)*clamp((16-z)*.31);
       const k=(.62+.37*slit+.25*door+.05*rng())*(1-.49*seat)*(1-.72*foot)*clamp((7.3-a)*.6);
+      let light=k;
+      // A scalloped melt front and broken salt rim where the snow blows in.
+      if(z<17.5 && a<2.45){
+        const width=1.36+.62*clamp((z-11)/2)-.42*Math.max(0,z-13.1);
+        const edge=width-a+.17*Math.sin(6*x+z)+.09*Math.cos(5*z-x)+.15*(rng()-.5);
+        const wet=clamp(edge*12)*clamp((17.5-z)*2);
+        const rim=clamp(1-Math.abs(edge)*11)*rng();
+        light*=1-.43*wet+.6*rim;
+      }
       const o=4*(j*256+i);
-      img.data.set([246*k,251*k,255*k,255],o);
+      img.data.set([246*light,251*light,255*light,255],o);
     }
     g.putImageData(img,0,0);
     const map=K.dyn(c,true); map.coordinatesIndex=1;
@@ -634,7 +689,7 @@ BETH_ROOM(0, function (K) {
       g.fillStyle = "#04060a"; g.fillRect(QX - 6, QY - 6, QW + 12, 4); g.fillStyle = "#2b3546"; g.fillRect(QX - 6, QY - 7, QW + 12, 1);
       PANEL.well(g, QX, QY, QW, QH, "screen");
       if (open) {
-        PANEL.cross(g, QX + 60, QY + 10, 8, "#b6ffd6");
+        PANEL.cross(g, QX + 60, QY + 7, 8, "#b6ffd6", 13);
         PANEL.label(g, "OPEN", QX + QW / 2, QY + 64, { align: "center", color: G });
       } else {
         PANEL.label(g, "HYMN NO.", QX + 6, QY + 9, { color: GD });
@@ -690,7 +745,7 @@ BETH_ROOM(0, function (K) {
       if(merged.nave) wallLight(merged.nave);
       if(merged.naveFloor) rake(merged.naveFloor);
       const out = [merged.church, merged.plaza, ...doorLeaves].filter(Boolean);
-      const inn = [merged.nave, merged.naveFloor, merged.pew, merged.stair, merged.organ, altar, sitter, ...termParts, ...leaves].filter(Boolean);
+      const inn = [merged.nave, merged.naveFloor, merged.pew, merged.pewCast, merged.stair, merged.organ, altar, sitter, ...termParts, ...leaves].filter(Boolean);
       // outside: dim blue from the sky, a cold rim from the glow behind, a breath of fill so the front has form
       K.hemi("cOut", new C3(0.76, 0.85, 0.85), new C3(0.41, 0.48, 0.51), 1.0, out);
       const rim = new BABYLON.DirectionalLight("cRim", new V3(-0.25, -0.3, -0.92), scene);

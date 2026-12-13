@@ -10,10 +10,10 @@ window.SITE = {
 
   // the big title across the screen when you come into each place, and the small line under it
   chapters: [
-    ["CHAPEL", "nobody has prayed here since the snow"],
-    ["THE DESCENT", "it gets quieter the further down"],
-    ["RELIQUARY", "what's left of her is kept warm"],
-    ["HALL", "she is at the far end"],
+    ["CHAPEL", "the snow fell upon the just and the unjust"],
+    ["THE DESCENT", "and he descended into hell"],
+    ["RELIQUARY", "her flesh was kept from corruption"],
+    ["HALL", "and the Word was made wire"],
   ],
 
   // one line when you arrive in each room (rim, stairwell, reliquary, hall, closer)
@@ -25,7 +25,7 @@ window.SITE = {
   writing: ["stay", "until", "the", "lights", "go", "out"],
 
   // what the big screen in THE DESCENT says, now and then, small, under the cross (one time in three)
-  crt: ["are you still there", "come down", "it's almost dark"],
+  crt: ["who calls me", "come forth", "the hour comes"],
 
   // RELIQUARY. With this many candles lit, the powered CRT shows the mark (an inverted cross). Not needed for anything.
   channel: 7,
@@ -33,28 +33,28 @@ window.SITE = {
   // her screen. A video file works on the hosted site (or a local server), not from a
   // double-clicked index.html: browsers block that. Until then, a placeholder plays these lines.
   video: "",                    // e.g. "media/beth.mp4"
-  videoLines: ["stay with me", "it's almost dark", "don't look away"],      // under her film, on every screen in the HALL once she wakes
+  videoLines: ["I thirst", "it is finished", "behold thy king"],      // under her film, on every screen in the HALL once she wakes
 
   lines: {
-    dark: "there you are",                                     // the foot of the descent, the last light gone
-    oneLeft: "one light left",                                 // every tube off, the lamp still on
-    reach: "it swings away from you",                          // trying the lamp's chain when it's out of reach
-    candles: "all of them",                                    // every candle lit
-    power: "a door opens behind the shrine",
-    tooMuch: "too much",                                       // the breaker trips
-    notEnough: "not enough",                                   // the CRT flickers and dies
+    dark: "my God, my God, why hast thou forsaken me?",                                     // the foot of the descent, the last light gone
+    oneLeft: "one lamp yet burns",                                 // every tube off, the lamp still on
+    reach: "thou canst not reach it",                          // trying the lamp's chain when it's out of reach
+    candles: "and there was light",                                    // every candle lit
+    power: "behold, an open door behind the shrine",
+    tooMuch: "the cup runs over",                                       // the breaker trips
+    notEnough: "the measure falls short",                                   // the CRT flickers and dies
     dead: "",                                                  // tapping the CRT before it has power
-    near: "stay with me",                                      // HALL: she wakes as you come near
-    opened: "come with me",                                    // HALL: the red opens
-    last: "don't look away",
-    ring: "stay with me",                                    // HALL: drawn into the ring where she stood, as the static comes                                   // HALL: the cables let go and the weight comes down on her
-    grate: "behind the altar, stone moves",                      // the tower's lights line up
-    beth: ["not yet", "closer", "stay", "please"],              // tapping her
-    night: "she's closer at night",                            // between midnight and 4am
+    near: "watch with me",                                      // HALL: she wakes as you come near
+    opened: "follow me",                                    // HALL: the red opens
+    last: "behold thy king",                                  // the drum falls
+    ring: "it is finished",                                    // HALL: drawn into the ring where she stood, as the static comes
+    grate: "behind the altar, the stone is rolled away",                      // the tower's lights line up
+    beth: ["mine hour is not yet come", "draw near", "abide in me", "I thirst"],              // tapping her
+    night: "at midnight there was a cry",                            // between midnight and 4am
   },
 
   // trying to go on before a room is solved (rim, stairwell, reliquary, hall)
-  locked: ["the floor is shut", "", "there's no power", "go to her first"],
+  locked: ["the tomb is sealed", "", "the lamps have no oil", "seek her first"],
 
   // INDEX: a way round each puzzle (rim, stairwell, reliquary, hall). Using it leaves the room as if solved.
   skip: ["go down by the crypt door", "keep going down", "there's a generator in the next room", "walk to her, then into the red"],

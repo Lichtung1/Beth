@@ -66,12 +66,11 @@
   const sky = skyOf(ROOMS[0]);
 
   // ---------------- progress: each room's puzzle opens the way to the next ----------------
-  const store = { get() { try { return +localStorage.getItem("beth.solved") || 0; } catch (e) { return 0; } }, set(n) { try { localStorage.setItem("beth.solved", String(n)); } catch (e) {} } };
+  // Puzzle progress belongs to this run. Ignore the old saved room count.
   if (params.has("reset")) {
-    store.set(0);
     try { localStorage.removeItem("beth.been"); } catch {}
     try { sessionStorage.removeItem("beth.again"); } catch {}
-    // Consume the reset once so future reloads keep newly earned progress.
+    // Consume once so future visits can still have B-SIDE return effects.
     for (const key of ["reset", "open", "room", "node", "skip"]) params.delete(key);
     const clean = new URL(location.href);
     clean.search = params.toString();
@@ -88,14 +87,17 @@
   }
   applyCfg();
   const cfgRender = () => cfg.render;
+  // Only the reload requested by B-SIDE carries a one-use return ticket.
+  // Browsers expose both normal and cache-bypassing refreshes as "reload".
+  let again = false; try { again = sessionStorage.getItem("beth.again") === "1"; sessionStorage.removeItem("beth.again"); } catch (e) {}
+  const manualReload = !again && performance.getEntriesByType("navigation")[0]?.type === "reload";
+  if (manualReload) { try { localStorage.removeItem("beth.been"); } catch {} }
   let returning = false;
-  try { returning = localStorage.getItem("beth.been") === "1"; } catch {}
-  let solved = Math.min(4, store.get());
-  if (params.has("open")) solved = 4;
+  try { returning = !manualReload && localStorage.getItem("beth.been") === "1"; } catch {}
   const startRoom = Math.max(0, Math.min(3, +(params.get("room") || params.get("node") || 0)));
-  solved = Math.max(solved, startRoom);
+  let solved = params.has("open") ? 4 : startRoom;
   function onSolve(i, line) {
-    if (i + 1 > solved) { solved = i + 1; if (!params.has("open")) store.set(Math.max(store.get(), solved)); }
+    solved = Math.max(solved, i + 1);
     if (line) say(line, 4);
     if (navigator.vibrate) navigator.vibrate([10, 60, 10, 60, 30]);
   }
@@ -139,13 +141,13 @@
     engine.runRenderLoop(frame);
     booted = true; $("#go").hidden = false;
     if (world.setNight) say(S.lines && S.lines.night, 4);
-    let again = false; try { again = sessionStorage.getItem("beth.again") === "1"; sessionStorage.removeItem("beth.again"); } catch (e) {}
     B.done();
     if (params.get("skip")) enter(false); else if (!again) openIntro();          // straight after the reset: just the title's enter
   }
   Promise.resolve().then(start).catch(window.BOOT.fail);
   function placeAt(i) {
     const s = world.spawns[i]; P.x = s.x; P.y = s.y; P.z = s.z; P.a = s.a; P.pitch = s.pitch || 0;
+    st.force = world.fx.look = null;
     room = i; lastPassage = world.passageAt(P.x, P.z, P.y); slopeY = slopeD = 0;
     ROOMS[i].fog.forEach((v, k) => (fog[k] = v)); skyOf(ROOMS[i]).forEach((v, k) => (sky[k] = v));
   }
@@ -191,7 +193,7 @@
   }
 
   // ---------------- controls: one joystick (up/down walk, left/right turn), drag to look, keys ----------------
-  const MOVE = { walk: mobile ? 3.0 : 3.4, turn: 1.5, curve: 1.3 };
+  const MOVE = { walk: mobile ? 3.0 : 3.4, turn: 1.36, curve: 1.3 };
   const joy = { x: 0, y: 0, id: null }, keys = new Set();
   // The pad floats: it centres itself under your thumb wherever you put it down inside its corner of the screen,
   // and goes home when you let go. Which corner is an option (MENU > OPTIONS; body.stick-l / .stick-r).
@@ -231,7 +233,7 @@
     const dx = e.clientX - down.lx, dy = e.clientY - down.ly; down.lx = e.clientX; down.ly = e.clientY;
     down.moved += Math.abs(dx) + Math.abs(dy);
     if (down.moved > 12) letGo();
-    P.a += dx / innerWidth * 2.6; lookT = performance.now();
+    P.a += dx / innerWidth * (e.pointerType === "touch" ? 2.2 : 2.6); lookT = performance.now();
     P.pitch = Math.max(-1.1, Math.min(1.1, P.pitch + dy / innerHeight * 1.8));
   });
   canvas.addEventListener("pointerup", (e) => {
@@ -270,7 +272,7 @@
 
   function tapAt(x, y) {
     const r = canvas.getBoundingClientRect();
-    const hit = scene.pick(x - r.left, y - r.top, (m) => m.isPickable && m.metadata && m.metadata.tap && (!m.metadata.live || m.metadata.live()) && m.isEnabled());
+    const hit = scene.pick(x - r.left, y - r.top, (m) => (m.layerMask & camera.layerMask) && m.isPickable && m.metadata && m.metadata.tap && (!m.metadata.live || m.metadata.live()) && m.isEnabled());
     react(hit && hit.hit ? hit : null);
   }
   function react(hit) {
@@ -313,7 +315,7 @@
     if (joy.id !== null) {
       const shape = (v, dz, c) => { const a = Math.abs(v); return a < dz ? 0 : Math.sign(v) * Math.pow((a - dz) / (1 - dz), c); };
       f = -shape(joy.y, 0.12, MOVE.curve);
-      turn = Math.abs(joy.x) < Math.abs(joy.y) * 0.4 ? 0 : shape(joy.x, 0.18, 1.9);
+      turn = Math.abs(joy.x) < Math.abs(joy.y) * 0.4 ? 0 : shape(joy.x, 0.2, 1.9);
     }
     if (keys.has("w") || keys.has("arrowup")) f = 1;
     if (keys.has("s") || keys.has("arrowdown")) f = -0.7;
@@ -322,7 +324,10 @@
     // momentum: ease into a walk and out of it, and into turns
     const tv = f * MOVE.walk * pace, acc = Math.abs(tv) > Math.abs(gait.v) ? 7 : 10;
     gait.v += Math.max(-acc * dt, Math.min(acc * dt, tv - gait.v));
-    gait.turn += (turn - gait.turn) * Math.min(1, dt * (joy.id !== null && Math.abs(turn) < Math.abs(gait.turn) ? 14 : 8));      // v42: stops turning promptly when you let the stick back
+    // Ease into a turn, but never coast past the point the player chose.
+    if (turn * gait.turn <= 0) gait.turn = 0;
+    if (Math.abs(turn) < Math.abs(gait.turn)) gait.turn = turn;
+    else gait.turn += (turn - gait.turn) * (1 - Math.exp(-10 * dt));
     P.a += gait.turn * MOVE.turn * dt;
     if (Math.abs(gait.v) < 0.02) { gait.v = 0; return; }
     const sp = gait.v * dt, dx = Math.sin(P.a) * sp, dz = Math.cos(P.a) * sp;
@@ -545,7 +550,7 @@
     if (b.dataset.room != null) travel(+b.dataset.room);
     if (b.dataset.skip != null) {           // go round the puzzle: the world is left as if it were solved
       const i = +b.dataset.skip;
-      solved = Math.max(solved, i); if (!params.has("open")) store.set(Math.max(store.get(), solved));
+      solved = Math.max(solved, i);
       world.restore(i); travel(i);
     }
   });
@@ -595,7 +600,7 @@
     // v39 THE RESET. Everything is put back as it was the first time: the page starts again from nothing (progress
     // cleared), straight to the title. Later visits have prints in the court and a single answering rack.
     if (cut) {
-      cut = null; store.set(0);
+      cut = null;
       try { localStorage.setItem("beth.been", "1"); sessionStorage.setItem("beth.again", "1"); } catch (e) {}
       const u = new URL(location.href); ["room", "node", "open", "skip"].forEach((k) => u.searchParams.delete(k)); u.hash = "";
       // v41: replace the address (dropping any "#", e.g. from a placeholder link in the menu, which turned
@@ -643,7 +648,7 @@
   function centrePick() {
     // v38: scene.pick takes CSS pixels (it scales them to the render itself); this used the render size, so with the
     // PS1 picture it looked at a point up and left of the dot and the ring and its label hardly ever came on
-    const hit = scene.pick(canvas.clientWidth / 2, canvas.clientHeight / 2, (m) => m.isPickable && m.metadata && m.metadata.tap && m.metadata.tap !== "water" && (!m.metadata.live || m.metadata.live()) && m.isEnabled());
+    const hit = scene.pick(canvas.clientWidth / 2, canvas.clientHeight / 2, (m) => (m.layerMask & camera.layerMask) && m.isPickable && m.metadata && m.metadata.tap && m.metadata.tap !== "water" && (!m.metadata.live || m.metadata.live()) && m.isEnabled());
     return hit && hit.hit && hit.distance < 16 ? hit : null;
   }
   function reticleCheck() {
@@ -658,7 +663,7 @@
     marks.innerHTML = "";
     const vp = camera.viewport.toGlobal(innerWidth, innerHeight), out = new V3(), seen = new Set();
     scene.meshes.forEach((m) => {
-      if (!m.isPickable || !m.metadata || !m.metadata.tap || !m.isEnabled() || m.metadata.tap === "water") return;
+      if (!(m.layerMask & camera.layerMask) || !m.isPickable || !m.metadata || !m.metadata.tap || !m.isEnabled() || m.metadata.tap === "water") return;
       const key = m.metadata.tap + (m.metadata.tap === "unit" ? m.uniqueId % 2 : "");
       if (seen.has(key)) return;
       const c = m.getBoundingInfo().boundingSphere.centerWorld;
@@ -774,7 +779,12 @@
     const t = now / 1000;
     if (entered && !panel && sheet.hidden) perfWatch(dtRaw);
     if (fpsEl) { fpsN++; fpsT += dtRaw; if (fpsT > 0.5) { fpsEl.textContent = Math.round(fpsN / fpsT) + " FPS · " + (ROOMS[room] ? ROOMS[room].label : "") + " · " + PS1.lines + " LINES · z " + P.z.toFixed(0); fpsN = 0; fpsT = 0; } }
-    if (entered && !panel && !cut) { if (glide) glideStep(dt); else if (world.fx.pull) pullStep(dt); else walkStep(dt); }
+    if (entered && !panel && !cut) {
+      if (glide) glideStep(dt);
+      // Tracking the falling drum changes the view only. Keep walking until the ring takes over.
+      else if (world.fx.pull) pullStep(dt);
+      else walkStep(dt);
+    }
     room = world.roomAt(P.x, P.y, P.z);
     if (room !== lastRoom) {
       lastRoom = room;

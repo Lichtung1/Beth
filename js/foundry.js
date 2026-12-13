@@ -9,10 +9,10 @@
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
   let sheet=false,positions=[],indices=[],colors=[],uvs=[],normals=[];
   function finish(name,room,origin=[0,0,0],stone=false) {
-   if(room===0 && stone){
+   if(stone && (room===0 || name==='Choir • corbels')){
     for(let i=0;i<colors.length;i+=4){
      const z=positions[i/4*3+2],y=positions[i/4*3+1];
-     let light=1.32;
+     let light=room===0?1.32:1.65;
      if(name.startsWith('North') && Math.abs(z-depth(y))<.01 && y>=5.56)
        light*=.87+.13*(y-5.56)/16;
      for(let c=0;c<3;c++)colors[i+c]=Math.min(1,colors[i+c]*light);
@@ -20,7 +20,14 @@
     for(let i=0;i<positions.length;i+=3){
      let [x,y,z]=positions.slice(i,i+3), j=i/3*2;
      if(Math.abs(normals[i+1])>.8){uvs[j]=x/6;uvs[j+1]=z/6;}
-     else{uvs[j]=(Math.abs(normals[i])>.7?z:x)/6;uvs[j+1]=y/6;}
+     else{
+      const pitch=room===2?2.4:name.startsWith('Vestibule')?2.78:6;
+      uvs[j]=(Math.abs(normals[i])>.7?z:x)/pitch;
+      uvs[j+1]=y/pitch;
+      // Three full formwork repeats between the porch and the coping.
+      if(name.startsWith('North') && Math.abs(x)<=12 && y<=21.65)
+       uvs[j+1]=y<=5.56?y/5.56:1+3*(y-5.56)/(21.65-5.56);
+     }
     }
    }
    const obj=emit(name,room,origin,stone,{positions,indices,colors,uvs,normals});
@@ -100,8 +107,8 @@
   for(const s of sides){
    const X=(a,b)=>s<0?[-b,-a]:[a,b];
    // A deep porch resting on two walls. No adhered columns.
-   cast(...X(3,12),0,5.56,7.75,10,37);
-   cast(...X(1.22,3),0,5.56,6.85,10,21);
+   cast(...X(3,12),0,5.56,7.75,10,56);
+   cast(...X(1.22,3),0,5.56,6.85,10,78);
    cast(...X(2.96,4.08),0,5.56,3.65,8.03,112);
    cast(...X(10.76,12),0,5.56,3.65,8.03,108);
    cast(...X(4.08,10.76),0,.42,4.1,7.84,101);
@@ -144,8 +151,8 @@
   finish('North • sanctuary',0,[0,0,0],true);
   for(const s of sides){
    // A narrow joint borrows light from the nave, even before the leaves part.
-   box(s*.68,2.78,6.36,1.22,5.56,.27,39);
-   finish('Vestibule '+s,0);
+   box(s*.68,2.78,6.36,1.22,5.56,.27,85);
+   finish('Vestibule '+s,0,[0,0,0],true);
   }
 
   // West. A continuous, faceted concrete ramp coiling round a service core.
@@ -276,6 +283,19 @@
   function skin([x,y,w,h]){
    const u=(x+.5)/512,U=(x+w-.5)/512,v=1-(y+h-.5)/256,V=1-(y+.5)/256;
    uvs.splice(-8,8,u,v,U,v,U,V,u,V);
+  }
+  // Wrap the existing box faces. A vented lid faces up on the floor feeds.
+  function junction(x,y,z,w,h,d,light,strip=false){
+   const start=uvs.length;
+   box(x,y,z,w,h,d,light);
+   for(let i=0;i<6;i++){
+    const [u,v,r,t]=strip?[136,132,118,12]:i===4?[256,210,44,44]:
+     i===2?[136,36,118,18]:[136,56,118,22];
+    const a=(u+.5)/512,b=(u+r-.5)/512,c=1-(v+t-.5)/256,e=1-(v+.5)/256;
+    // Both end caps run horizontally. The narrow sides run up the box.
+    const rect=i===3?[a,c,a,e,b,e,b,c]:i===5?[b,e,b,c,a,c,a,e]:[a,c,b,c,b,e,a,e];
+    uvs.splice(start+8*i,8,...rect);
+   }
   }
   sheet=true;
   // Folded concrete returns support the high gallery behind the shrine.
@@ -429,21 +449,21 @@
      const dz=.17*j;
      wire([[x+sign*.51,y+.62,z+dz],[x+sign*.81,y+.26,z+dz],[x+sign*1.01,F+.088,z+.36+dz],[s*6.15,F+.077,z+.69+dz]],.065,j?117:162,4);
     }
-    box(x,y+h+.085,z+.1,.406,.18,.36,65);
+    junction(x,y+h+.085,z+.1,.406,.18,.36,147);
     for(let j=0;j<2;j++){
      const dz=j*.165;
      wire([[x,y+h+.12,z+dz],[x,y+h+.54,z+dz],[x+s*.39,y+h+1.01,z+dz],[x+s*1.23,F+4.52+dz,z+dz],[s*10.77,F+6.03+dz,z+dz],[s*11.82,F+6.3+dz,z+dz]],j?.053:.071,j?182:146,4);
     }
    }
    for(const s of sides){
-    box(s*11.8,F+6.34,z+.08,.42,.86,.8,83);
-    box(s*6.15,F+.071,z+.77,.56,.14,.6,77);
+    junction(s*11.8,F+6.34,z+.08,.42,.86,.8,176);
+    junction(s*6.15,F+.071,z+.77,.56,.14,.6,164);
     if(i===0){
      for(let j=-1;j<=1;j++){
       const x=s*6.15+j*.14;
       wire([[x,F+.079,6.95],[x,F+.079,13.8],[x,F+.079,17.59],[s*5.55+j*.14,F+.125,18.96],[s*5.4+j*.14,F+.91,19.5],[s*5.4+j*.14,F+4.4,19.5]],.063,142,4);
      }
-     box(s*5.4,F+4.5,19.5,1,.8,.34,76);
+     junction(s*5.4,F+4.5,19.5,1,.8,.34,155);
      paint(s*5.4,F+4.5,19.32,.94,.68,[136,56,118,74]);
     }
    }
@@ -482,7 +502,7 @@
    const z=32.4+s*.12;
    wire([[8.87,F+2.5,z],[8.87,-51,z],[8.87,-46,z],[8.87,-41,z]],.052,127,3);
   }
-  for(let y of [-52.66,-49.3,-45.94,-42.58])box(8.86,y,32.4,.21,.088,.47,89);
+  for(let y of [-52.66,-49.3,-45.94,-42.58])junction(8.86,y,32.4,.21,.088,.47,169,true);
   wire([[8.8,F+.68,32.4],[8.62,F+.28,32.45],[8.14,F+.099,32.95],[7.45,F+.1,34.44],[7,F+.1,35.6],[5.26,F+.103,35.95],[3.35,F+.102,36.7],[3.12,F+.16,37.63],[2.82,F+.24,38.3]],.088,173,4);
   for(const s of sides){
    const x=s*1.72;
@@ -513,9 +533,9 @@
     const d=j*.14;
     wire([[s*5.49,-52.32,38.4+d],[s*4.9,-52.92-d,38.48+d],[s*3.37,-53.49-d,38.49+d],[s*2.57,-53.33-d,38.33],[x,-53.17-d,38.11]],.057,129,4);
    }
-   for(const y of [-42.67,-44.17,-45.67])box(s*2.325,y,35.6,.66,.087,.21,97);
+   for(const y of [-42.67,-44.17,-45.67])junction(s*2.325,y,35.6,.66,.087,.21,178,true);
    for(const z of [27.6,38.4]){
-    box(s*5.52,-52.31,z,.26,.67,.81,55);
+    junction(s*5.52,-52.31,z,.26,.67,.81,203);
     wire([[s*5.52,-52.12,z],[s*5.52,-45.6,z]],.057,134);
     if(z<30)for(let j=0;j<2;j++){
      const d=.16*j;
@@ -781,7 +801,7 @@
  }
  window.bethEquipmentAtlas=hardware;
  window.installFoundry=function(K){
-  const {scene,C3}=K, pieces={}, mats={}, groups=[[],[],[],[]];
+  const {scene,C3}=K, pieces={}, mats={};
   // Keep exported row overrides intact. Only the returning procedural row
   // needs two independent leaves, parented to the ordinary opening stroke.
   const separateSeven=K.opts.returning && !sides.some(s=>window.BETH_CASTS?.['Lid 1 '+s]);
@@ -800,7 +820,8 @@
     }
     if(stone){a._dwNoWarp=true;a.diffuseTexture=K.dyn(K.panels(93,{bands:3,streaks:21}),true);}
    }
-   m.material=mats[key];pieces[name]=m;groups[room].push(m);
+   m.layerMask=1<<room;
+   m.material=mats[key];pieces[name]=m;
   },separateSeven);
   if(separateSeven){
    for(const s of sides)pieces['Lid 07 '+s].parent=pieces['Lid 1 '+s];
@@ -832,12 +853,6 @@
     pieces['Lid '+i+' '+s].position.x=start[j]*(1-K.ease(k));
    }));
   };
-  // Allow overlapping visibility on the stairs and through open doorways.
-  const visible=[true,true,true,true];
-  function show(i,on){
-   if(visible[i]===on)return;
-   visible[i]=on; for(const mesh of groups[i])mesh.setEnabled(on);
-  }
   K.rotorPhase=0;
   return ({room,eye:e},dt)=>{
    if(room===1&&e.z<4){
@@ -845,10 +860,6 @@
     for(const s of sides)pieces['Rotor '+s].rotation.x=K.rotorPhase*s+(s>0?0:.18);
     K.once('rotor',e.y<-31&&e.y>-48&&e.z<-4,()=>K.sfx('mill'));
    }
-   show(0,e.y>-12);
-   show(1,e.y<-7 && e.z<35);
-   show(2,e.y<-34 && e.z>0 && e.z<76);
-   show(3,e.y<-34 && e.z>30);
    K.once('intake',room===0 && e.y>-4 && e.z>-15,()=>{
     if(e.z>0){doors(1);return;}
     K.sfx('stone');

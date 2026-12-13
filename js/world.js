@@ -26,7 +26,9 @@
 
   window.buildWorld = function (scene, S, opts) {
     const R = TEX.rng(31);
-    const parts = {}, partMat = {};
+    const parts = {}, partMat = {}, partLayers = {};
+    const CHAPEL = 1, DESCENT = 2, RELIQUARY = 4, HALL = 8;
+    let buildingLayer = 0;
     if (opts.exportMode) SEG = 1e6;                 // ?export: whole, uncut boxes, for tools/export_world.js to write out for Blender
     const K = { scene, S, opts, kit: opts.kit || null, R, mobile: !!opts.mobile, V3, C3, TS };
     K.night = new Date().getHours() < 4;
@@ -37,7 +39,10 @@
     K.warm = [];             // [material, mesh] pairs to compile behind the loading bar (main.js warmUp): looks a mesh only wears later
     K.fx = { noise: 0, red: 0, kick: 0, hush: 0, warp: 0, pace: 1, shift: 0, shake: 0, lens: 1, snow: true, her: "wire" };   // warp: the view stretches and leans (0..1); pace: multiplies the room's walking pace; shift: move the walker this far along z, once
     K.put = (k, m) => ((parts[k] = parts[k] || []).push(m), m);
-    K.part = (k, material) => (partMat[k] = material);
+    K.part = (k, material) => {
+      partLayers[k] = buildingLayer;
+      partMat[k] = material;
+    };
     K.tap = (m, kind, data) => { m.isPickable = true; m.metadata = Object.assign({ tap: kind }, data || {}); return m; };
 
     // ---------------- boxes, cut into a grid so big faces don't smear ----------------
@@ -137,7 +142,7 @@
       keys.forEach((k) => {
         const D = decals[k], mesh = new BABYLON.Mesh(k + "_grime", scene), vd = new BABYLON.VertexData();
         vd.positions = D.pos; vd.uvs = D.uv; vd.indices = D.idx; vd.normals = new Array(D.pos.length).fill(0); vd.applyToMesh(mesh);
-        mesh.material = m; mesh.isPickable = false; mesh.freezeWorldMatrix();
+        mesh.material = m; mesh.isPickable = false; mesh.layerMask = partLayers[k] || mesh.layerMask; mesh.freezeWorldMatrix();
       });
     }
 
@@ -207,7 +212,9 @@
         const out = { pos: [], uv: [], col: [], idx: [] };
         propQ[room].forEach(([name, x, y, z, o]) => stamp(out, name, x, y, z, o, propLights[room]));
         if (!out.pos.length) return;
-        const m = toMesh("props" + room, out, K.propsM[room] || (K.propsM[room] = K.propMat("props" + room))); m.freezeWorldMatrix();
+        const m = toMesh("props" + room, out, K.propsM[room] || (K.propsM[room] = K.propMat("props" + room)));
+        if (room !== "test") m.layerMask = 1 << Number(room);
+        m.freezeWorldMatrix();
       });
     }
 
@@ -473,13 +480,23 @@
     K.equipment.wrapU = K.equipment.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;
 
     // ---------------- build the rooms ----------------
-    const rooms = builders.map((b) => b(K));
+    // Tag authored room meshes once. Shared effects spawned later retain
+    // Babylon's all-camera mask. Don't change puzzle-controlled enabled flags.
+    const rooms = builders.map((build, i) => {
+      buildingLayer = 1 << i;
+      const existing = new Set(scene.meshes);
+      const room = build(K);
+      for (const m of scene.meshes) if (!existing.has(m)) m.layerMask = buildingLayer;
+      return room;
+    });
+    for (const m of K.relDoor.meshes) m.layerMask = DESCENT | RELIQUARY;
+    partLayers.stair = CHAPEL | DESCENT;
     const foundryStep = opts.exportMode ? null : window.installFoundry(K);
     const mergedParts = {};
     Object.keys(parts).forEach((k) => {
       parts[k].forEach((q) => { if (!q.isVerticesDataPresent(BABYLON.VertexBuffer.ColorKind)) q.setVerticesData(BABYLON.VertexBuffer.ColorKind, new Array(q.getTotalVertices() * 4).fill(1)); });
       const m = BABYLON.Mesh.MergeMeshes(parts[k], true, true);
-      m.name = k; m.material = partMat[k] || K.concrete; m.isPickable = false; m.freezeWorldMatrix(); mergedParts[k] = m;
+      m.name = k; m.layerMask = partLayers[k] || m.layerMask; m.material = partMat[k] || K.concrete; m.isPickable = false; m.freezeWorldMatrix(); mergedParts[k] = m;
     });
     // ---------------- BLENDER: the world as you left it in blender/world.blend ----------------
     // Every static part above (church, nave, hall, far, ...) also exists as an object of the same name in
@@ -493,7 +510,23 @@
       Object.keys(mergedParts).forEach((k) => { if (over[k] && !["church","plaza","pew","stacks","cablesR3","descent","mass"].includes(k)) fromBlender(mergedParts[k], over[k], k); });
     }
     function fromBlender(dst, src, k) {
-      const P = src.getVerticesData("position"), Nn = src.getVerticesData("normal"), C = src.getVerticesData("color"), I = src.getIndices(); if (!P || !I || !I.length) return;
+      let P = src.getVerticesData("position");
+      const Nn = src.getVerticesData("normal"), C = src.getVerticesData("color"), I = src.getIndices(); if (!P || !I || !I.length) return;
+      // Legacy Reliquary jambs extend through the Hall wall (Z 45–46).
+      // Fit only that version to the joint, leaving the source mesh intact.
+      if (k === "rel" && Math.abs(src.getBoundingInfo().boundingBox.maximum.z-46) < .001) {
+        P = P.slice();
+        for (let j=2; j<P.length; j+=3) if (P[j]>44) P[j] = 44+(P[j]-44)*.5;
+      }
+      // Match the recessed ceiling end in church.js on the original stair cast.
+      // Only the first roof panel lies inside the nave floor at this lip.
+      if (k === "stair") {
+        P = P.slice();
+        for (let j=0; j<P.length; j+=3) {
+          if (Math.abs(P[j]) <= 1.301 && P[j+1] > -1 && P[j+1] < -.5 && Math.abs(P[j+2]-37.2) < .001)
+            P[j+2] = 37.08;
+        }
+      }
       const cs = C ? Math.round(C.length / (P.length / 3)) : 0, far = k.indexOf("far") === 0, ts = far ? 9 : TS, maxE = far ? 1e9 : k === "plaza" ? 14 : 5;
       const pos = [], nrm = [], uv = [], col = [];
       const V = (i) => ({ p: [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]], n: Nn ? [Nn[i * 3], Nn[i * 3 + 1], Nn[i * 3 + 2]] : null, c: cs ? [C[i * cs], C[i * cs + 1], C[i * cs + 2]] : [1, 1, 1] });
@@ -572,6 +605,22 @@
       return surface(x, z, y);
     }
 
+    // Leave all layers available to the four-room shader warm-up. At runtime
+    // include neighbouring spaces before an aperture opens, in either direction.
+    function visibleRooms(room, eye, camera) {
+      let mask = 1 << room;
+      if (room === 1 && eye.y > -35) mask |= CHAPEL;
+      if (room === 1 && eye.y < -51 && eye.z > 12) mask |= RELIQUARY;
+      if (room === 2 && eye.z < 29) mask |= DESCENT;
+      if (K.relDoor.k > 0 && (room === 1 || room === 2)) mask |= DESCENT | RELIQUARY;
+      // Include the far end of a through-view if both doors are open.
+      if (mask & RELIQUARY && K.hallOpen()) mask |= HALL;
+      // On the long return sightline keep the previous room behind the
+      // portal even at a distance when the player looks back.
+      if (room === 3 && (eye.z < 76 || camera.getForwardRay().direction.z < .5)) mask |= RELIQUARY;
+      return mask;
+    }
+
     // ---------------- per frame ----------------
     function update(dt, t, eye, room, camera) {
       for (let i = anims.length - 1; i >= 0; i--) { const a = anims[i]; a.t += dt; const k = Math.min(1, a.t / a.dur); a.fn(k); if (k >= 1) { anims.splice(i, 1); if (a.done) a.done(); } }
@@ -580,6 +629,7 @@
       const ctx = { eye, room, camera };
       if (foundryStep) foundryStep(ctx,dt);
       rooms.forEach((r) => r.update && r.update(dt, t, ctx));
+      if (!opts.exportMode) camera.layerMask = visibleRooms(room, eye, camera);
     }
 
     restore(opts.solved || 0);

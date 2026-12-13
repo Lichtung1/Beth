@@ -19,8 +19,33 @@ BETH_ROOM(2, function (K) {
   slab(-9, 9, F - 1, F, 21, 44);
   slab(-10, -9, -58, -40, 21, 44); slab(9, 10, -58, -40, 21, 44);
   slab(-10, -1.6, CEIL, -40, 21, 44); slab(1.6, 10, CEIL, -40, 21, 44); slab(-1.6, 1.6, CEIL, -40, 21, 31.4); slab(-1.6, 1.6, CEIL, -40, 34.6, 44);
-  slab(-10, -3, -58, -40, 44, 46); slab(3, 10, -58, -40, 44, 46); slab(-3, 3, -50, -40, 44, 46);
+  slab(-10, -3, -58, -40, 44, 45); slab(3, 10, -58, -40, 44, 45); slab(-3, 3, -50, -40, 44, 45);
   slab(-3, 3, -51, -50.6, 21, 21.4);
+  // Removed switchgear on either side of the surviving mains. Four anchor
+  // holes and rust trails interrupt the pale rectangles sheltered from grime.
+  function mountingScars(wall) {
+    const p=wall.getVerticesData("position"), n=wall.getVerticesData("normal"), uv=[];
+    for(let i=0;i<p.length;i+=3) {
+      if(Math.abs(p[i]-9)<.01 && Math.abs(n[i])>.9)
+        uv.push((p[i+2]-20)/25,(p[i+1]-F)/6.25);
+      else uv.push(.01,.01);
+    }
+    wall.setVerticesData("uv2",uv);
+    const c=TEX.canvas(512,128), g=c.getContext("2d");
+    g.fillStyle="#fff"; g.fillRect(0,0,512,128);
+    for (const [z,w,h] of [[30.3,25,39],[34.55,19,30]]) {
+      const x=Math.round((z-20)*512/25-w/2), y=97-Math.floor(h/2);
+      g.fillStyle="#999899"; g.fillRect(x-1,y-1,w+2,h+2);
+      g.fillStyle="#e7e7e4"; g.fillRect(x,y,w,h);
+      for(const dx of [3,w-4]) for(const dy of [3,h-4]){
+        g.fillStyle="#975e45"; g.fillRect(x+dx,y+dy,1,4+(dx+dy)%9);
+        g.fillStyle="#323035"; g.fillRect(x+dx-1,y+dy-1,3,3);
+      }
+    }
+    relC.lightmapTexture=K.dyn(c,false);
+    relC.lightmapTexture.coordinatesIndex=1;
+    relC.useLightmapAsShadowmap=true;
+  }
   // the light well over the crossing
   slab(-1.6, -1.5, -40, -20, 31.4, 34.6); slab(1.5, 1.6, -40, -20, 31.4, 34.6);
   slab(-1.6, 1.6, -40, -20, 31.3, 31.4); slab(-1.6, 1.6, -40, -20, 34.6, 34.7);
@@ -171,14 +196,35 @@ BETH_ROOM(2, function (K) {
   // ---------------- the mains: switch panel, gauge, breaker with the main lever ----------------
   const LOADS = [5, 8, 3, 9, 6], TARGET = 17, GMAX = 30;        // 17 = 8 + 9, or 5 + 3 + 9, or 8 + 3 + 6: never just the first two
   // ONE object: a steel cabinet on the right wall whose face IS the panel drawing (mains.draw, below), the same
-  // trick as the chapel terminal. What you switch in the panel shows on the wall. Only the hood, the breaker handle,
-  // the conduit and the feed are real geometry. MZ = where it hangs; face 0.92 m wide, centred just below eye height.
+  // trick as the chapel terminal. The five caps and breaker project from the painted slots.
   const MZ = 32.4, MW = 0.92, MH = MW * 272 / 176, MY = F + 1.48;
-  const mParts = [], mBox = (w, h, d, x, y, z, m) => { const q = K.box(null, w, h, d, x, y, z); q.material = m || K.dark; mParts.push(q); return K.tap(q, "mains"); };
-  mBox(0.3, MH + 0.12, MW + 0.12, 8.8, MY, MZ);                                                // the cabinet
-  mBox(0.46, 0.06, MW + 0.24, 8.74, MY + MH / 2 + 0.09, MZ);                                   // a hood over it
-  [-1, 1].forEach((sg) => mBox(0.36, MH * 0.5, 0.04, 8.79, MY + MH * 0.27, MZ + sg * (MW / 2 + 0.08)));   // its cheeks
-  mBox(0.24, 0.1, 0.5, 8.83, MY - MH / 2 - 0.11, MZ);                                          // gland plate under it, where the feed leaves
+  // Share the backplate's enamel, fasteners and vent strip with the moving
+  // panel housing. Project each face locally so the small returns stay sharp.
+  const cabinet = K.mat("mainsEnamel", { spec: new C3(.24,.27,.32), pow: 28 });
+  cabinet.diffuseTexture = K.equipment;
+  const mParts = [];
+  function mBox(w, h, d, x, y, z) {
+    const q = K.box(null, w, h, d, x, y, z);
+    const p = q.getVerticesData("position"), n = q.getVerticesData("normal"), uv = [];
+    for (let i=0; i<p.length; i+=3) {
+      const end = Math.abs(n[i+2]) > .9, flat = Math.abs(n[i+1]) > .9;
+      const u = .5 + (end ? p[i]/w : p[i+2]/d);
+      const v = .5 - (flat ? p[i]/w : p[i+1]/h);
+      const [left,top,width,height] = flat ? [300,210,44,44] :
+        h < .15 ? [136,132,118,12] : end || d < .1 ? [24,6,11,132] : [18,0,86,144];
+      uv.push((left+.5+u*(width-1))/512, 1-(top+.5+v*(height-1))/256);
+    }
+    q.setVerticesData("uv", uv);
+    q.material = cabinet;
+    mParts.push(q);
+    return K.tap(q, "mains");
+  }
+  // Flush top and bottom returns between full-height side rails.
+  mBox(.30, MH, MW, 8.8, MY, MZ);
+  for (const sign of [-1,1]) {
+    mBox(.33, MH+.12, .06, 8.785, MY, MZ + sign*(MW+.06)/2);
+    mBox(.33, .06, MW, 8.785, MY + sign*(MH+.06)/2, MZ);
+  }
   const faceC = TEX.canvas(176, 272), faceT = K.dyn(faceC), faceM = K.glow("mainsFace", C3.Black()); faceM.emissiveTexture = faceT;
   const mFace = mesh.CreatePlane("mainsFace", { width: MW, height: MH }, scene); mFace.position.set(8.646, MY, MZ); mFace.rotation.y = Math.PI / 2; mFace.material = faceM; K.tap(mFace, "mains");
   // THE BREAKER: one handle, the same in the room and in the close-up. It hinges on the face, in the MAIN well at
@@ -186,16 +232,60 @@ BETH_ROOM(2, function (K) {
   // swings down through the front of the cabinet. If the power holds it stays down; if not it springs back up.
   // In the room it is real geometry (leverPivot); in the close-up mains.draw draws the same thing seen from the
   // front, from the same angle levA. The face drawn on the wall leaves it out (drawFace), so there is only one.
-  const LEV = { hy: 226, len: 0.19, rod: 0.15, up: 0.7, down: -0.87 };      // hinge row on the panel (px), arm length and rod spacing (m), angles (rad, + = up)
+  const swRect = (i) => ({ x: 15 + i * 30, y: 112, w: 26, h: 66 });
+  const unit = MW/176, LEV = { hy:226, len:36*unit, rod:29*unit, up:.7, down:-.87 };
+  const rowY = row => MY + (136-row)*unit;
+  const capRow = (i,on) => swRect(i).y + (on ? 11 : 32);
+
+  // One tiny sheet for the close-up and the outward faces of the moving parts.
+  const trim = TEX.canvas(128,32), ink = trim.getContext("2d");
+  ink.fillStyle = "#1b222d"; ink.fillRect(0,0,128,32);
+  for (const x of [2,26]) {
+    PANEL.key(ink,x,16,20,13,false);
+    ink.fillStyle = x === 2 ? "#77849a" : "#dfe8f6"; ink.fillRect(x+5,21,10,2);
+  }
+  ink.fillStyle = "#8d99ad"; ink.fillRect(0,0,80,10);
+  ink.fillStyle = "#dfe8f6"; ink.fillRect(0,0,80,1);
+  ink.fillStyle = "#4a5568"; ink.fillRect(0,8,80,2);
+  for (let x=9; x<73; x+=12) {
+    ink.fillStyle = "#465164"; ink.fillRect(x,2,2,6);
+    ink.fillStyle = "#acb8cb"; ink.fillRect(x+2,2,1,6);
+  }
+  ink.fillStyle = "#2a3341"; ink.fillRect(50,16,76,9);
+  ink.fillStyle = "#465164"; ink.fillRect(50,16,76,1);
+  ink.fillStyle = "#aeb9ca"; ink.fillRect(84,0,5,5);
+  ink.fillStyle = "#dfe8f6"; ink.fillRect(84,0,1,5);
+  const controlM = K.glow("controlTrim", C3.Black());
+  controlM.emissiveTexture = K.dyn(trim);
+  function control(part, left, top, w, h, rod = false) {
+    const p = part.getVerticesData("position"), n = part.getVerticesData("normal"), uv = [];
+    for (let j=0; j<p.length; j+=3) {
+      const u = .5-p[j+2]/(w*unit), v = .5-p[j+1]/(h*unit);
+      if (rod || n[j] < -.9) uv.push((left+.5+u*(w-1))/128,1-(top+.5+v*(h-1))/32);
+      else uv.push(.9,.5);
+    }
+    part.setVerticesData("uv",uv);
+    part.material = controlM;
+  }
   let levA = LEV.up;
   const leverPivot = new BABYLON.TransformNode("leverP", scene);
-  leverPivot.position.set(8.62, MY + (0.5 - LEV.hy / 272) * MH, MZ);
-  mBox(0.06, 0.05, 0.4, 8.6, leverPivot.position.y, MZ);                                      // the hinge block
-  [-1, 1].forEach((sg) => { const r = K.box(null, LEV.len, 0.028, 0.028, -LEV.len / 2, 0, sg * LEV.rod); r.parent = leverPivot; r.material = K.stone; K.tap(r, "mains"); mParts.push(r); });
-  const grip = K.box(null, 0.05, 0.05, LEV.rod * 2 + 0.12, -LEV.len, 0, 0); grip.parent = leverPivot; grip.material = K.stone; K.tap(grip, "mains"); mParts.push(grip);
-  const setLev = (a) => { levA = a; leverPivot.rotation.z = -a; };
+  leverPivot.position.set(8.608, rowY(LEV.hy), MZ);
+  control(mBox(.064, 9*unit, 76*unit, 8.618, leverPivot.position.y, MZ),50,16,76,9);
+  for (const sg of [-1,1]) {
+    const rod = mBox(LEV.len,5*unit,5*unit,-LEV.len/2,0,sg*LEV.rod);
+    rod.parent = leverPivot;
+    control(rod,84,0,5,5,true);
+  }
+  const grip = mBox(10*unit,10*unit,80*unit,-LEV.len,0,0);
+  grip.parent = leverPivot;
+  control(grip,0,0,80,10);
+  const setLev = a => { levA = a; leverPivot.rotation.z = -a; grip.rotation.z = a; };
   setLev(LEV.up);
-  const switches = LOADS.map((v) => ({ on: false, v }));
+  const switches = LOADS.map((v,i) => {
+    const cap = mBox(.055,13*unit,20*unit,8.62,MY,MZ+(88-swRect(i).x-13)*unit);
+    cap.name = "mainsSwitch"+(i+1);
+    return { v, i, cap, on:false };
+  });
   let faceDirty = true, faceAcc = 0;
   function drawFace() { mains.draw(faceC.getContext("2d"), 0, true); faceT.update(); faceDirty = false; needleDrawn = needle; }
   let needle = 0, needleDrawn = -1;
@@ -215,7 +305,13 @@ BETH_ROOM(2, function (K) {
     g.fillStyle = "#aeb9ca"; g.fillRect(cx - 2 * s, cy - 2 * s, 4 * s, 4 * s); g.fillStyle = "#04060a"; g.fillRect(cx - s / 2, cy - s / 2, s, s);
   }
   const load = () => switches.reduce((a, s) => a + (s.on ? s.v : 0), 0);
-  function setSwitch(sw, on) { sw.on = on; faceDirty = true; }
+  function setSwitch(sw, on) {
+    sw.on = on;
+    sw.cap.position.y = rowY(capRow(sw.i,on)+6.5);
+    control(sw.cap,on ? 26 : 2,16,20,13);
+    faceDirty = true;
+  }
+  switches.forEach(sw => setSwitch(sw,false));
   const shutterY0 = -54, shutterY1 = -45.6;
   const shutter = K.box(null, 6, 8, 0.6, 0, shutterY0, 45, 0, 4); shutter.material = relMass;
 
@@ -224,6 +320,16 @@ BETH_ROOM(2, function (K) {
   const passage = new BABYLON.TransformNode("Hall approach", scene);
   passage.setEnabled(false);
   const silver = K.glow("threshold lamps", new C3(.74,.83,.94));
+  // Close the illuminated frame across the lintel, clear of the moving shutter.
+  const lintel = K.box(null, 6.38, .14, .09, 0, F+5.495, 43.24);
+  lintel.material = silver;
+  lintel.isPickable = false;
+  lintel.parent = passage;
+  const headerWash = K.halo(new C3(.32,.39,.5), 1);
+  headerWash.parent = passage;
+  headerWash.position.set(0, F+5.495, 43.17);
+  headerWash.scaling.set(8, 2.3, 1);
+  K.hallOpen = () => power;
   const mist = [], still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   for (const side of [-1,1]) {
     const lamp = K.box(null, .14, 5.25, .09, side*3.12, F+2.8, 43.24);
@@ -324,7 +430,22 @@ BETH_ROOM(2, function (K) {
   drawCRT(0);
 
   let wellL, h3, crtL;
+  // The twin feeds above the cabinet come into view as the close-up drops away.
+  const feedPulse = K.halo(new C3(.25,.76,.54), 1);
+  feedPulse.setEnabled(false);
+  feedPulse.scaling.set(.84,1.45,1);
+  feedPulse.rotation.y = Math.PI/2;
+  function energizeFeeds() {
+    K.tween(1.45, () => {}, () => {
+      feedPulse.setEnabled(true);
+      K.tween(1.8, k => {
+        feedPulse.position.set(8.79,F+2.67+(still ? 0 : 11.5*k),MZ);
+        feedPulse.visibility = .65*Math.sin(Math.PI*k);
+      }, () => feedPulse.setEnabled(false));
+    });
+  }
   function powerOn(instant) {
+    if (!instant) energizeFeeds();
     if (K.wakeDial) K.wakeDial(instant);
     power = true; faceDirty = true; crtH.visibility = 1; if (crtL) crtL.intensity = 1.5;
     vT = instant ? 9 : 0; if (instant) setLev(LEV.down);           // coming back: the breaker is as it was left, down
@@ -361,7 +482,6 @@ BETH_ROOM(2, function (K) {
   }
 
   // ---------------- panels ----------------
-  const swRect = (i) => ({ x: 15 + i * 30, y: 112, w: 26, h: 66 });
   const flip = (i) => { setSwitch(switches[i], !switches[i].on); return { sfx: "click" }; };
   const mains = {
     title: "MAINS", w: 176, h: 272,
@@ -375,24 +495,22 @@ BETH_ROOM(2, function (K) {
         PANEL.led(g, r.x + 10, r.y, s.on, PANEL.red);
         g.fillStyle = "#04060a"; g.fillRect(r.x + 5, r.y + 9, 16, 40); g.fillStyle = "#0b0f15"; g.fillRect(r.x + 6, r.y + 10, 14, 38);
         g.fillStyle = "#222b39"; g.fillRect(r.x + 12, r.y + 12, 2, 34);
-        const y = s.on ? r.y + 11 : r.y + 32;
-        PANEL.key(g, r.x + 3, y, 20, 13, false); g.fillStyle = s.on ? "#dfe8f6" : "#55627a"; g.fillRect(r.x + 8, y + 5, 10, 2);
+        if (!onWall) g.drawImage(trim,s.on ? 26 : 2,16,20,13,r.x+3,capRow(i,s.on),20,13);
         PANEL.glyphs(g, i + 1, r.x + 10, r.y + 56, 2, PANEL.dim);
       });
       // the breaker (see THE BREAKER): its well, the hinge, and, in the close-up only, the handle from the front
       PANEL.label(g, "MAIN", 30, 190); PANEL.led(g, 141, 187, power, PANEL.green);
       PANEL.well(g, 30, 198, 116, 58);
       for (let j = 0; j < 7; j++) { g.fillStyle = "#1b222d"; g.fillRect(34, 202 + j * 8, 8, 3); g.fillRect(134, 202 + j * 8, 8, 3); }
-      const pxm = 176 / MW, rx = Math.round(LEV.rod * pxm), hy = LEV.hy;
-      g.fillStyle = "#04060a"; g.fillRect(86 - rx - 4, hy - 4, rx * 2 + 12, 9); g.fillStyle = "#2a3341"; g.fillRect(86 - rx - 3, hy - 3, rx * 2 + 10, 6);
-      g.fillStyle = "#465164"; g.fillRect(86 - rx - 3, hy - 3, rx * 2 + 10, 1);
       if (!onWall) {
-        const gy = Math.round(hy - Math.sin(levA) * LEV.len * pxm), out = Math.cos(levA);            // where the grip is seen, and how far it stands out (lighter nearer you)
-        [-1, 1].forEach((sg) => { const x = 88 + sg * rx - 2; g.fillStyle = "#04060a"; g.fillRect(x - 1, Math.min(gy, hy), 6, Math.abs(gy - hy) + 1); g.fillStyle = "#aeb9ca"; g.fillRect(x, Math.min(gy, hy), 3, Math.abs(gy - hy)); g.fillStyle = "#dfe8f6"; g.fillRect(x, Math.min(gy, hy), 1, Math.abs(gy - hy)); });
-        const gw = rx * 2 + 22, gx = 88 - gw / 2, gh = 9 + Math.round(out * 3);
-        g.fillStyle = "#04060a"; g.fillRect(gx - 1, gy - gh / 2 - 1, gw + 2, gh + 3);
-        g.fillStyle = "#8d99ad"; g.fillRect(gx, gy - gh / 2, gw, gh); g.fillStyle = "#dfe8f6"; g.fillRect(gx, gy - gh / 2, gw, 1); g.fillStyle = "#4a5568"; g.fillRect(gx, gy + gh / 2 - 2, gw, 2);
-        for (let j = 0; j < 6; j++) { g.fillStyle = "#5d6a80"; g.fillRect(gx + 10 + j * ((gw - 20) / 5) | 0, gy - gh / 2 + 3, 1, gh - 5); }      // knurling
+        const hy = LEV.hy, gy = Math.round(hy-Math.sin(levA)*LEV.len/unit);
+        g.drawImage(trim,50,16,76,9,50,hy-4,76,9);
+        for (const sign of [-1,1]) {
+          const x = 88+sign*Math.round(LEV.rod/unit)-2;
+          g.fillStyle = "#aeb9ca"; g.fillRect(x,Math.min(gy,hy),5,Math.abs(gy-hy));
+          g.fillStyle = "#dfe8f6"; g.fillRect(x,Math.min(gy,hy),1,Math.abs(gy-hy));
+        }
+        g.drawImage(trim,0,0,80,10,48,gy-5,80,10);
       }
     },
     tap(x, y) {
@@ -432,6 +550,7 @@ BETH_ROOM(2, function (K) {
     },
     panels: { mains, crt },
     lights(merged) {
+      mountingScars(merged.rel);
       const meshes = [merged.rel, merged.relMass, ...candles.map((c) => c.c), ...mParts, shutter, ...treads, ...bodies].filter(Boolean);
       h3 = K.hemi("h3", new C3(0.24, 0.3, 0.46), new C3(0.08, 0.1, 0.15), 1.15, meshes);
       wellL = new BABYLON.SpotLight("well", new V3(0, -39, 33), new V3(0, -1, 0.1), 1.25, 2, scene);

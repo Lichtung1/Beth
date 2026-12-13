@@ -79,7 +79,7 @@
       if (on) { g.fillStyle = "rgba(255,255,255,0.55)"; g.fillRect(x + 1, y + 1, 2, 1); }
     },
     // the mark: an inverted cross
-    cross(g, x, y, s, color) { g.fillStyle = color; g.fillRect(x + s, y, s, s * 5); g.fillRect(x, y + s * 3, s * 3, s); },
+    cross(g, x, y, s, color, tail = s) { g.fillStyle = color; g.fillRect(x + s, y, s, s * 4 + tail); g.fillRect(x, y + s * 3, s * 3, s); },
     // air slots, for the bottom of a plate
     vents(g, x, y, n) { for (let i = 0; i < n; i++) { g.fillStyle = "#04060a"; g.fillRect(x + i * 5, y, 3, 8); g.fillStyle = "#222b39"; g.fillRect(x + i * 5 + 3, y, 1, 8); } },
   });
