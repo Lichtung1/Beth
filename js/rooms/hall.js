@@ -979,10 +979,21 @@ BETH_ROOM(3, function (K) {
     panels: {},
     lights(merged) {
       backplane(merged.hall);
+      // The roof slot lights the inner arris of each blade. The concrete
+      // falls into shade where the blade meets the stepped outer shell.
+      K.shelter(merged.hallMass, (x,y,z) => {
+        const bay = FINS[Math.max(0,Math.min(FINS.length-1,Math.round((z-58)/BAY)))];
+        return 1.16-.82*Math.min(1,Math.max(0,x-bay.x)/5);
+      });
+      K.shelter(merged.hall, (x,y,z) => {
+        if (z<=Z0 || z>=Z1 || x<11) return 1;
+        const gap = Math.abs(z-58-BAY*Math.round((z-58)/BAY));
+        return .78-.42*Math.max(0,1-gap/4);
+      });
       const meshes = [merged.hall, merged.hallMass, merged.socketSupports, merged.hallCab, water.mesh, beth, fill, wire, plinth, ...crownParts, ...herRopes.map((r) => r.mesh), ...frags.map((f) => f.m), ...crtMeshes, ...bethCables.getChildMeshes(), ...rubble].filter(Boolean);
-      K.hemi("h4", new C3(0.72, 0.77, 0.86), new C3(0.24, 0.26, 0.31), 0.8, meshes);
+      K.hemi("h4", new C3(0.72, 0.77, 0.86), new C3(0.13, 0.16, 0.22), 0.66, meshes);
       const top = new BABYLON.DirectionalLight("hTop", new V3(0, -1, 0.12), scene);
-      top.intensity = 0.3; top.diffuse = new C3(0.8, 0.88, 1); top.specular = new C3(0.5, 0.55, 0.65); top.includedOnlyMeshes = meshes;
+      top.intensity = 0.42; top.diffuse = new C3(0.8, 0.88, 1); top.specular = new C3(0.5, 0.55, 0.65); top.includedOnlyMeshes = meshes;
       redL = new BABYLON.PointLight("redL", new V3(0, -44, Z1 - 4), scene);
       redL.diffuse = red; redL.specular = red; redL.intensity = slitOpen ? red0 + 1.8 : red0; redL.range = 80; redL.includedOnlyMeshes = meshes;
       greenL = new BABYLON.PointLight("hGreen", new V3(0, HEADY, BZ - 2.5), scene);

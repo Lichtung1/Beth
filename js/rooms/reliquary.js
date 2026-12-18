@@ -51,10 +51,10 @@ BETH_ROOM(2, function (K) {
   slab(-1.6, 1.6, -40, -20, 31.3, 31.4); slab(-1.6, 1.6, -40, -20, 34.6, 34.7);
   const wellSky = mesh.CreatePlane("wellSky", { size: 3 }, scene);
   wellSky.position.set(0, -21, 33); wellSky.rotation.x = -Math.PI / 2; wellSky.material = K.glow("wellM", new C3(0.85, 0.88, 0.92));
-  [0, Math.PI / 2].forEach((ry) => { const h = K.halo(new C3(0.13, 0.155, 0.21), 1); h.scaling.set(4.2, 15, 1); h.position.set(0, -48.3, 33); h.rotation.y = ry; });   // the shaft of light under it
+  [0, Math.PI / 2].forEach((ry) => { const h = K.halo(new C3(0.16, 0.19, 0.26), 1); h.scaling.set(4.2, 15, 1); h.position.set(0, -48.3, 33); h.rotation.y = ry; });   // the shaft of light under it
 
   // the light well's daylight as a shaft down onto the crossing, dust in it
-  K.motes([K.shaft({ name: "wellShaft", p: new V3(0, -40.2, 33), u: new V3(1.45, 0, 0), v: new V3(0, 0, 1.45), d: new V3(0.15, -15.2, 0.35), spread: 1.35, k: 0.13 })], 90);
+  K.motes([K.shaft({ name: "wellShaft", p: new V3(0, -40.2, 33), u: new V3(1.45, 0, 0), v: new V3(0, 0, 1.45), d: new V3(0.15, -15.2, 0.35), spread: 1.35, k: 0.18 })], 90);
 
   // ---------------- piers, lintels, coffers ----------------
   const PZ = [23.6, 27.6, 38.4, 42.4];                           // two piers close together, a wide bay at the crossing, two more
@@ -430,6 +430,7 @@ BETH_ROOM(2, function (K) {
   }
   drawCRT(0);
 
+  const wellPower = 3.85;
   let wellL, h3, crtL;
   // The twin feeds above the cabinet come into view as the close-up drops away.
   const feedPulse = K.halo(new C3(.25,.76,.54), 1);
@@ -551,6 +552,13 @@ BETH_ROOM(2, function (K) {
     },
     panels: { mains, crt },
     lights(merged) {
+      // Shelter under the paired lintels. Leave the mains and candle bay
+      // in the open crossing between the two pairs of piers.
+      K.shelter(merged.rel, (x,y,z) => {
+        const dz = Math.min(...PZ.map(v=>Math.abs(z-v)));
+        const under = Math.max(0,1-dz/2.2)*Math.max(0,Math.min(1,(x-4)/2));
+        return 1-.61*under;
+      });
       mountingScars(merged.rel);
       const capitals = scene.getMeshByName("Choir • corbels");
       if (capitals) {
@@ -560,9 +568,9 @@ BETH_ROOM(2, function (K) {
         capitals.material = concrete;
       }
       const meshes = [merged.rel, merged.relMass, merged.relPartition, capitals, ...candles.map((c) => c.c), ...mParts, shutter, ...treads, ...bodies].filter(Boolean);
-      h3 = K.hemi("h3", new C3(0.24, 0.3, 0.46), new C3(0.08, 0.1, 0.15), 1.15, meshes);
-      wellL = new BABYLON.SpotLight("well", new V3(0, -39, 33), new V3(0, -1, 0.1), 1.25, 2, scene);
-      wellL.intensity = 3.2; wellL.range = 30; wellL.diffuse = new C3(0.8, 0.88, 1); wellL.specular = new C3(0.8, 0.88, 1); wellL.includedOnlyMeshes = meshes;
+      h3 = K.hemi("h3", new C3(0.24, 0.3, 0.46), new C3(0.055, 0.075, 0.12), .97, meshes);
+      wellL = new BABYLON.SpotLight("well", new V3(0, -39, 33), new V3(0, -1, 0.16), 1.08, 2, scene);
+      wellL.intensity = wellPower; wellL.range = 30; wellL.diffuse = new C3(0.8, 0.88, 1); wellL.specular = new C3(0.8, 0.88, 1); wellL.includedOnlyMeshes = meshes;
       candleL = new BABYLON.PointLight("candleL", new V3(-7, -53, 33), scene);
       candleL.diffuse = new C3(1, 0.7, 0.4); candleL.intensity = 0; candleL.range = 14; candleL.includedOnlyMeshes = meshes;
       crtL = new BABYLON.PointLight("crtL", new V3(0, crtPos.y + 0.3, 36.2), scene);       // the screens' green, once they wake
@@ -580,7 +588,7 @@ BETH_ROOM(2, function (K) {
       if (ctx.room !== 2) return;
       // as you come to the crossing, before the power: a groan overhead, the light in the well stutters, dust comes down the shaft
       K.once("r_groan", !power && ctx.eye.z > 29.6, () => { wellFlick = 1.4; K.fx.shake = 0.35; K.sfx("low"); K.sfx("stone"); K.dustFall(0, -44.5, 33, 50, 1.3, -3); });
-      if (wellFlick > 0 && wellL) { wellFlick -= dt; wellL.intensity = wellFlick > 0 ? 3.2 * (Math.random() < 0.5 ? 0.15 : 1) : 3.2; }
+      if (wellFlick > 0 && wellL) { wellFlick -= dt; wellL.intensity = wellFlick > 0 ? wellPower * (Math.random() < 0.5 ? 0.15 : 1) : wellPower; }
       crtAcc += dt; if (crtAcc > 0.1) { crtAcc = 0; drawCRT(t); }
       if (power && crtL) { const k = 0.9 + Math.sin(t * 6) * 0.05 + (Math.random() < 0.03 ? -0.25 : 0); crtL.intensity = 1.5 * k; crtH.visibility = k; }
       const target = load();

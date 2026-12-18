@@ -414,6 +414,18 @@
       p.material = m; p.isPickable = false; if (billboard) p.billboardMode = BABYLON.Mesh.BILLBOARDMODE_ALL;
       return p;
     };
+    // Bake shelter into the existing room colours once, after mesh import.
+    // Only opaque structure receives it. Keep authored alpha and lamp cues.
+    K.shelter = (mesh, exposure) => {
+      if (opts.exportMode || !mesh) return;
+      const p = mesh.getVerticesData("position"), c = mesh.getVerticesData("color", true);
+      if (!c) return;
+      for (let i=0,j=0; i<p.length; i+=3,j+=4) {
+        const k = exposure(Math.abs(p[i]),p[i+1],p[i+2]);
+        c[j]*=k; c[j+1]*=k; c[j+2]*=k;
+      }
+      mesh.setVerticesData("color",c);
+    };
     // a soft dark patch on the ground under something heavy (flat, facing up)
     K.shade = (w, d, x, y, z, a) => {
       const p = BABYLON.MeshBuilder.CreateGround("shade", { width: w, height: d }, scene), m = new BABYLON.StandardMaterial("shadeM", scene);

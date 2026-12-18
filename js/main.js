@@ -50,10 +50,10 @@
   // `haze` < 1 keeps far shapes a little darker than the sky. Rooms without `sky` get plain fog.
   const ROOMS = [
     // outside: snow, flat pale daylight. inside: the nave keeps its own dark air (used when you are through the door)
-    { label: "01 · CHAPEL",       fog: [0.66, 0.695, 0.74, 0.016], sky: { top: [0.52, 0.56, 0.62], glow: [0.37, 0.39, 0.41], dir: [0, 1], fall: 3.6, haze: 0.89 }, inside: { fog: [0.585, 0.655, 0.64, 0.004] } },   // the slightest green in the air
-    { label: "02 · THE DESCENT", fog: [0.055, 0.07, 0.115, 0.028] },
-    { label: "03 · RELIQUARY", fog: [0.05, 0.068, 0.1, 0.02] },
-    { label: "04 · HALL",      fog: [0.62, 0.64, 0.68, 0.017], pace: 1.7, redFog: [0.6, 0.47, 0.48] },   // pace: you walk this much faster here (a long room); redFog: the air once the red has opened
+    { label: "01 · CHAPEL",       fog: [0.66, 0.695, 0.74, 0.016], sky: { top: [0.52, 0.56, 0.62], glow: [0.37, 0.39, 0.41], dir: [0, 1], fall: 3.6, haze: 0.89 }, inside: { fog: [0.37, 0.43, 0.45, 0.002] } },   // cool air under the loft
+    { label: "02 · THE DESCENT", fog: [0.075, 0.115, 0.18, 0.023] },
+    { label: "03 · RELIQUARY", fog: [0.16, 0.20, 0.29, 0.034] },
+    { label: "04 · HALL",      fog: [0.61, 0.645, 0.70, 0.0195], pace: 1.7, redFog: [0.61, 0.435, 0.46] },   // pace: you walk this much faster here (a long room); redFog: the air once the red has opened
   ];
   const EYE = 1.65, AUTOLOOK = true;
   const P = { x: 0, y: 0, z: 0, a: 0, pitch: 0 };          // you: feet position, heading, look up/down

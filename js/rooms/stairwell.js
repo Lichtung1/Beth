@@ -198,9 +198,7 @@ BETH_ROOM(1, function (K) {
   const lineM = glowM("dLine", new C3(0.17, 0.2, 0.29));   // silver: green is kept for the door
   [-1, 1].forEach((s) => plane(0.07, 19.5 - ZF - 0.3, s * 2.3, SF + 0.015, (ZF + 0.3 + 19.5) / 2, lineM, Math.PI / 2));
 
-  // THE MIST (the egg chamber in Alien): a layer of cold haze lying over the floor of the void at about the height of
-  // the stacks, so from the stair you look down onto a sheet of pale blue with their tops and lamps standing out of
-  // it, and on the floor you walk with it at your chest. Three sheets of drifting noise that add light; no fog maths.
+  // Cold air pools below eye height, with a thin veil across the rack tops.
   const mistC = TEX.canvas(128, 128);
   { const g = mistC.getContext("2d"), im = g.createImageData(128, 128), rnd = TEX.rng(77);
     const oct = [8, 16, 32].map((n) => ({ n, v: [...Array(n * n)].map(() => rnd()) }));
@@ -211,14 +209,26 @@ BETH_ROOM(1, function (K) {
       const v = val(oct[0], x, y) * 0.55 + val(oct[1], x, y) * 0.3 + val(oct[2], x, y) * 0.15, k = Math.round(255 * Math.pow(Math.max(0, v - 0.18) / 0.82, 1.6)), i = (y * 128 + x) * 4;
       im.data[i] = im.data[i + 1] = im.data[i + 2] = k; im.data[i + 3] = 255; }
     g.putImageData(im, 0, 0); }
-  const MZ0 = Z0 + 1.4, MZ1 = 19.6, mists = [[1.45, 0.3, 1.4, 0.011, 0.004], [2.0, 0.26, 2.1, -0.007, 0.006], [2.55, 0.2, 3.0, 0.005, -0.009]].map(([h, k, sc, vx, vz], i) => {
+  const MZ0 = Z0 + 1.4, MZ1 = 19.6, mists = [[0.72, 0.32, 1.4, 0.011, 0.004], [1.35, 0.28, 2.1, -0.007, 0.006], [2.38, 0.25, 3.0, 0.005, -0.009]].map(([h, k, sc, vx, vz], i) => {
     const t = new BABYLON.DynamicTexture("mistT" + i, mistC, scene, false, BABYLON.Texture.BILINEAR_SAMPLINGMODE); t.update(); t.wrapU = t.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE; t.uScale = sc; t.vScale = sc * (MZ1 - MZ0) / 23.2;
     const m = new BABYLON.StandardMaterial("mist" + i, scene); m.disableLighting = true; m.diffuseTexture = t; m.diffuseColor = C3.Black(); m.specularColor = C3.Black();
-    m.emissiveColor = new C3(0.26, 0.4, 0.8).scale(k); m.alphaMode = BABYLON.Engine.ALPHA_ADD; m.alpha = 0.999; m.disableDepthWrite = true; m.backFaceCulling = false; m.fogEnabled = false;
+    m.emissiveColor = new C3(0.26, 0.46, 0.75).scale(k); m.alphaMode = BABYLON.Engine.ALPHA_ADD; m.alpha = 0.999; m.disableDepthWrite = true; m.backFaceCulling = false; m.fogEnabled = false;
     const p = mesh.CreatePlane("mist", { width: 23.2, height: MZ1 - MZ0 }, scene); p.rotation.x = Math.PI / 2; p.position.set(0, SF + h, (MZ0 + MZ1) / 2); p.material = m; p.isPickable = false;
     return { t, m, vx, vz, base: m.emissiveColor.clone() };
   });
-  function mistStep(dt, t) { mists.forEach((q, i) => { q.t.uOffset = (q.t.uOffset + q.vx * dt) % 1; q.t.vOffset = (q.t.vOffset + q.vz * dt) % 1; q.m.emissiveColor.copyFrom(q.base.scale(0.85 + 0.15 * Math.sin(t * 0.2 + i * 2))); }); }
+  function mistStep(dt, t) { if (reduced?.matches) return; mists.forEach((q, i) => { q.t.uOffset = (q.t.uOffset + q.vx * dt) % 1; q.t.vOffset = (q.t.vOffset + q.vz * dt) % 1; q.m.emissiveColor.copyFrom(q.base.scale(0.85 + 0.15 * Math.sin(t * 0.2 + i * 2))); }); }
+
+  // Shadow the feet and the wall pockets
+  // without darkening the tread edges, silver tracks or green lamps.
+  function shelterNest(x,y,z) {
+    if (Math.abs(y-SF)<.02) {
+      const dx=Math.min(...COLS.map(u=>Math.abs(x-u)));
+      const dz=Math.min(...ROWS.map(v=>Math.abs(z-v)));
+      return 1-.76*Math.max(0,1-Math.hypot(dx/1.9,dz/1.6));
+    }
+    if (z>=19.98 && x>3.7) return .48;
+    return x>11.9 ? .64 : 1;
+  }
 
   // THE STACKS' FACES: a strip of tiny status lights high on the face of each one you come down toward, cold, most
   // burning steady, some blinking, a few dead; three patterns shared round the twelve. Each row's go out with its lamps.
@@ -528,6 +538,7 @@ BETH_ROOM(1, function (K) {
     },
     panels: {},
     lights(merged) {
+      K.shelter(merged.descent, shelterNest);
       if (pewScreen) {
         const eye = new BABYLON.FreeCamera("naveMonitor",new V3(1.25,2.12,16.08),scene);
         eye.layerMask = 0x10000001;
@@ -546,7 +557,7 @@ BETH_ROOM(1, function (K) {
         pewScreen.material = tv;
       }
       const inc = [merged.descent, merged.relPartition, merged.mass, merged.flight, merged.stacks, ...leaves, ...ribs, ...hungMeshes, ...fallers.map((f) => f.body), ...fallers.map((f) => f.cable)].filter(Boolean);
-      K.hemi("dHemi", new C3(0.1, 0.13, 0.22), new C3(0.03, 0.04, 0.06), 0.8, inc);
+      K.hemi("dHemi", new C3(0.1, 0.13, 0.22), new C3(0.025, 0.032, 0.05), 0.72, inc);
       slotL = new BABYLON.PointLight("dSlot", new V3(0, CEIL - 2.5, Z0 + 4), scene);
       slotL.diffuse = COLD; slotL.specular = COLD; slotL.range = 46; slotL.includedOnlyMeshes = inc;
       slitL = new BABYLON.PointLight("dSlit", new V3(0, YB + 5, ZB + 3.5), scene);
@@ -596,8 +607,8 @@ BETH_ROOM(1, function (K) {
       const wantA = y > YA - 4 ? 1 : 0, wantB = y > YB - 1.5 ? 1 : 0;
       if ((wantA < 0.5 && a > 0.98) || (wantB < 0.5 && b > 0.98)) K.sfx("clank");                        // a breaker goes, somewhere above you
       a += (wantA - a) * k; b += (wantB - b) * k;
-      slotL.intensity = 1.5 * a; lit(slotM, a); slotH.visibility = a;
-      slitL.intensity = 1.0 * b; lit(slitM, b); slitH.visibility = b;
+      slotL.intensity = 1.8 * a; lit(slotM, a); slotH.visibility = a;
+      slitL.intensity = 1.26 * b; lit(slitM, b); slitH.visibility = b;
       // the screen: dies with the slot (folds to a line, then a dot), wakes again if you climb back
       bigOn = wantA > 0.5; const bk0 = bigK; bigK = Math.max(0, Math.min(1, bigK + (bigOn ? dt / 0.9 : -dt / 0.45)));
       if (bk0 > 0.999 && bigK <= 0.999) { K.sfx("static"); K.fx.kick = Math.max(K.fx.kick, 0.12); }

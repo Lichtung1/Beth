@@ -133,7 +133,7 @@ BETH_ROOM(0, function (K) {
     const X = (a0, b0) => (q < 0 ? [-b0, -a0] : [a0, b0]);
     N(...X(1.95, 2.3), 0, 6.8, 10.8, 12.7); N(...X(3.75, 4.1), 0, 6.8, 10.8, 12.3); N(...X(1.95, 4.1), 5.9, 6.8, 12.3, 12.7);
     N(...X(2.6, 3.45), 0, 0.92, 11.45, 12.25); K.box("pew", 0.62, 0.04, 0.6, q * 3.02, 0.93, 11.85);
-    const sl = glowPlane(0.14, 1.5, q * 1.6, 6.77, 11.7, 0, lightM(new C3(0.5, 0.56, 0.68))); sl.rotation.x = Math.PI / 2; halo(new C3(0.06, 0.07, 0.1), 1.6, 5, q * 1.6, 4.4, 11.7);
+    const sl = glowPlane(0.14, 1.5, q * 1.6, 6.77, 11.7, 0, lightM(new C3(0.29, 0.34, 0.43))); sl.rotation.x = Math.PI / 2; halo(new C3(0.06, 0.07, 0.1), 1.6, 5, q * 1.6, 4.4, 11.7);
   });
 
   // ---------------- the nave ----------------
@@ -142,8 +142,8 @@ BETH_ROOM(0, function (K) {
     const X = (a, b) => (s < 0 ? [-b, -a] : [a, b]);
     N(...X(7, 8), 0, 6, 10.8, 45); N(...X(6, 8), 6, 12.6, 10.8, 45); N(...X(6, 8), 13.8, 16, 10.8, 45);   // wall, the heavier wall leaning over it, the band above the slit
     for (let z = 16; z < 44; z += 6) N(...X(6, 8), 12.6, 13.8, z, z + 0.8);                               // piers across the slit
-    glowPlane(34.2, 1.2, s * 6.25, 13.2, 27.9, Math.PI / 2, lightM(new C3(0.62, 0.68, 0.82)));
-    halo(new C3(0.1, 0.12, 0.18), 3, 34, s * 5.9, 13.2, 27.9).rotation.set(Math.PI / 2, 0, Math.PI / 2);
+    glowPlane(28.2, 1.2, s * 6.25, 13.2, 30.9, Math.PI / 2, lightM(new C3(0.62, 0.68, 0.82)));
+    halo(new C3(0.1, 0.12, 0.18), 3, 28, s * 5.9, 13.2, 30.9).rotation.set(Math.PI / 2, 0, Math.PI / 2);
   });
   N(-8, 8, 16, 16.5, 10, 45.8);
   for (let z = 14; z < 44; z += 4) N(-6, 6, 15.2, 16, z, z + 0.6);                              // beams
@@ -430,6 +430,27 @@ BETH_ROOM(0, function (K) {
   N(-7.2, 7.2, 7.3, 7.9, 10, 13.4); N(-6.2, 6.2, 6.8, 7.3, 10, 12.3); N(-2.6, 2.6, 7.3, 7.9, 13.4, 14.5); N(-1.9, 1.9, 6.8, 7.3, 12.3, 13.7);   // the loft and its prow
   N(-7.2, -2.6, 7.9, 8.7, 13.15, 13.4); N(2.6, 7.2, 7.9, 8.7, 13.15, 13.4); N(-2.6, 2.6, 7.9, 8.5, 14.25, 14.5);                               // parapets
   N(-5.9, -3.5, 7.9, 9.3, 10.6, 12.2); N(3.5, 5.9, 7.9, 9.3, 10.6, 12.2); N(-1.5, 1.5, 7.9, 9.0, 11.2, 13.4);                                  // wind chests
+  // Return the clerestory into the first pier behind the organ. The cast
+  // corbels extend the four entrance fins under the stepped balcony.
+  const loftConcrete = K.mat("loftConcrete", {color:new C3(.58,.64,.74)});
+  loftConcrete.diffuseTexture = inner.diffuseTexture;
+  K.part("loftCast", loftConcrete);
+  K.box("pew",11.96,8.02,.22,0,11.91,10.94);
+  for (const side of [-1,1]) {
+    const cast = (x0,x1,y0,y1,z0,z1) =>
+      K.box("loftCast",x1-x0,y1-y0,z1-z0,side*(x0+x1)/2,(y0+y1)/2,(z0+z1)/2);
+    cast(6,6.55,12.6,13.8,10.8,16);
+    cast(1.94,2.31,5.85,6.43,12.68,13.25);
+    cast(1.88,2.37,6.43,7.31,12.32,14.16);
+    cast(3.74,4.11,5.85,6.43,12.68,12.96);
+    cast(3.68,4.17,6.43,7.31,12.32,13.32);
+    cast(2.34,2.6,7.9,8.5,13.4,14.25);
+    // Recessed case and cap rails follow the three projecting fronts.
+    K.box("pew",.22,7.76,.82,side*3.46,11.78,11.43);
+    K.box("pew",3.4,.12,.39,side*4.3,8.75,13.28);
+    K.box("pew",.32,.12,.92,side*2.47,8.55,13.735);
+  }
+  K.box("pew",5.26,.12,.37,0,8.55,14.38);
   const mouthM = K.glow("organMouth", new C3(0.8, 0.88, 1)); mouthM.alpha = 0; mouthM.fogEnabled = false;
   K.part("pipeMouths",mouthM);
   const pipe = (x, z, y0, h, d) => {
@@ -533,7 +554,7 @@ BETH_ROOM(0, function (K) {
         const rib=Math.abs(projected-(18.3+4*Math.max(0,Math.min(5,Math.round((projected-18.3)/4)))));
         const shadow=sat((1.06-rib)*6)*sat((y+1)/4);
         const base=sat(1-y/1.55), eave=sat(1-Math.abs(y-6)/2.6);
-        const k=i<8?1:(1-.38*shadow)*(1-.35*eave)*(1-(.55+damp)*base)
+        const k=i<8?1:(1-.62*shadow)*(1-.48*eave)*(1-(.55+damp)*base)
           *(1-damp*sat(1-Math.abs(y-6)/4))*(.64+.36*sat((z-10)/3)*sat((44-z)/4));
         const fall=12.6-y;
         const stain=fall<0 || z<15 ? 0 : run*sat((length-fall)*2)*(.18+2.5*damp);
@@ -562,7 +583,7 @@ BETH_ROOM(0, function (K) {
       const slot=(z-10.8-13.2*.22+6)%6;
       const slit=clamp((.57-Math.abs(x-1.72))*6)*clamp(Math.min(slot,5.2-slot)*6);
       const door=clamp((1.16-a)*7)*clamp((16-z)*.31);
-      const k=(.62+.37*slit+.25*door+.05*rng())*(1-.49*seat)*(1-.72*foot)*clamp((7.3-a)*.6);
+      const k=(.59+.46*slit+.25*door+.05*rng())*(1-.71*seat)*(1-.84*foot)*clamp((7.3-a)*.6);
       let light=k;
       // A scalloped melt front and broken salt rim where the snow blows in.
       if(z<17.5 && a<2.45){
@@ -815,7 +836,7 @@ BETH_ROOM(0, function (K) {
       if(merged.nave) wallLight(merged.nave);
       if(merged.naveFloor) rake(merged.naveFloor);
       const out = [merged.church, merged.plaza, ...doorLeaves].filter(Boolean);
-      const inn = [merged.nave, merged.naveFloor, merged.pew, merged.pewCast, merged.stair, merged.pipeRanks, merged.windChests, altar, sitter, ...termParts, ...leaves].filter(Boolean);
+      const inn = [merged.nave, merged.naveFloor, merged.pew, merged.pewCast, merged.stair, merged.pipeRanks, merged.loftCast, merged.windChests, altar, sitter, ...termParts, ...leaves].filter(Boolean);
       // outside: dim blue from the sky, a cold rim from the glow behind, a breath of fill so the front has form
       K.hemi("cOut", new C3(0.76, 0.85, 0.85), new C3(0.41, 0.48, 0.51), 1.0, out);
       const rim = new BABYLON.DirectionalLight("cRim", new V3(-0.25, -0.3, -0.92), scene);
@@ -825,11 +846,11 @@ BETH_ROOM(0, function (K) {
       const door = new BABYLON.PointLight("cDoor", new V3(0, 5.2, 6.4), scene);
       door.diffuse = new C3(0.7, 0.8, 1); door.specular = new C3(0.6, 0.7, 0.9); door.intensity = 1.1; door.range = 15; door.includedOnlyMeshes = [merged.church, merged.plaza].filter(Boolean);
       // inside: almost nothing, then the cross
-      K.hemi("cIn", new C3(0.15, 0.19, 0.3), new C3(0.05, 0.06, 0.09), 0.7, inn);
+      K.hemi("cIn", new C3(0.15, 0.19, 0.3), new C3(0.035, 0.045, 0.075), 0.59, inn);
       crossL = new BABYLON.PointLight("cCross", new V3(0, 7.5, 42.2), scene);
-      crossL.diffuse = new C3(0.82, 0.9, 1); crossL.specular = new C3(0.9, 0.95, 1); crossL.intensity = 1.7; crossL.range = 46; crossL.includedOnlyMeshes = inn;
+      crossL.diffuse = new C3(0.82, 0.9, 1); crossL.specular = new C3(0.9, 0.95, 1); crossL.intensity = 1.93; crossL.range = 46; crossL.includedOnlyMeshes = inn;
       const top = topL = new BABYLON.DirectionalLight("cTop", new V3(0, -1, 0.1), scene);
-      top.intensity = 0.28; top.diffuse = new C3(0.6, 0.68, 0.85); top.specular = C3.Black(); top.includedOnlyMeshes = inn;
+      top.intensity = 0.26; top.diffuse = new C3(0.6, 0.68, 0.85); top.specular = C3.Black(); top.includedOnlyMeshes = inn;
       padL = new BABYLON.PointLight("cPad", new V3(0, 2.05, 35.0), scene);
       padL.diffuse = GREEN; padL.specular = GREEN; padL.intensity = 0.7; padL.range = 6; padL.includedOnlyMeshes = inn;
       drawScreen(0);
@@ -866,7 +887,7 @@ BETH_ROOM(0, function (K) {
       if (noteT >= 0 && noteT < 9) { noteT += dt; const k = Math.min(1, noteT / 1.2) * (noteT < 6 ? 1 : Math.max(0.3, 1 - (noteT - 6) / 3 * 0.7)); mouthM.alpha = k * (0.9 + Math.sin(t * 31) * 0.1); organH.visibility = k * 0.8; }
       const breathe = 0.93 + Math.sin(t * 0.5) * 0.07;                                         // the light behind the cross drifts, never cuts out
       crossH.forEach((h) => (h.visibility = breathe));
-      if (crossL) crossL.intensity = 1.7 * breathe;
+      if (crossL) crossL.intensity = 1.93 * breathe;
       const hum = 0.85 + Math.sin(t * 7) * 0.05 + (Math.random() < 0.02 ? -0.2 : 0);
       padH.visibility = hum * termK; if (padL) padL.intensity = 0.7 * hum * termK;
       acc += dt; if (acc > (performance.now() < badT + 300 ? 0.08 : 0.25)) { acc = 0; drawScreen(t); }
