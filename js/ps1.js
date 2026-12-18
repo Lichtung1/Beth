@@ -12,6 +12,7 @@
 // This also makes the game much cheaper to draw on phones (far fewer pixels).
 
 const PS1 = {
+  court: {},
   enabled: true,
   lines: 300,      // pixels on the short side of the screen (PS1 games were 224-240 lines tall)
   wobble: 0,       // vertex snapping ('PS1 wobble'): 0 = off, .5 = 2-pixel grid, 1 = every pixel. Off by default: it makes
@@ -52,6 +53,7 @@ uniform vec4 dwLine;
 uniform float dwLineSeed;
 float dwBayer2(vec2 a) { a = floor(a); return fract(a.x / 2. + a.y * a.y * .75); }
 float dwBayer4(vec2 a) { return dwBayer2(.5 * a) * .25 + dwBayer2(a); }
+uniform vec3 dwCourt;
 uniform vec3 dwSkyTop;
 uniform vec3 dwSkyHor;
 uniform vec4 dwSkyGlow;
@@ -76,7 +78,20 @@ const FRAG_END = `
   vec3 dwD = normalize(vPositionW - vEyePosition.xyz);
 #ifdef FOG
   // fade to the sky behind, not to one flat colour. A stain that is multiplied onto the wall (m._dwMul) fades to white: no stain
-  color.rgb += (1. - fog) * ((dwSkyDir.w > 1.5 ? vec3(1.) : dwSky(dwD) * dwSkyDir.z) - vFogColor);
+  vec3 air = dwSky(dwD);
+  if (dwSkyDir.w < -.5) {
+    // Remove Babylon's flat fog contribution before grading the castings.
+    // Keep the near bays dark while the crowns fade into directional haze.
+    vec3 stone = max(vec3(0.), color.rgb - (1. - fog) * vFogColor);
+    float high = smoothstep(14., 42., vPositionW.y);
+    float layer = smoothstep(.10, .78, pow(max(fog, .001), dwCourt.x));
+    float clear = layer * (1. - .38 * high);
+    float shadow = 1. - smoothstep(.015, .18, stone.g);
+    stone *= dwCourt.y * (1. - dwCourt.z * shadow);
+    color.rgb = stone * clear + air * (1. - clear);
+  } else {
+    color.rgb += (1. - fog) * ((dwSkyDir.w > 1.5 ? vec3(1.) : air * dwSkyDir.z) - vFogColor);
+  }
 #endif
   if (dwSkyDir.w > .5 && dwSkyDir.w < 1.5) color.rgb = dwSky(dwD);   // the sky dome itself
 }
@@ -116,7 +131,7 @@ function installPS1(scene, engine) {
     m._dwPs1 = true;
     const prev = m.customShaderNameResolve;
     m.customShaderNameResolve = (name, uniforms, ubos, samplers, defines, attribs, opts) => {
-      if (!uniforms.includes('dwPs1')) uniforms.push('dwPs1', 'dwAff', 'dwLine', 'dwLineSeed', 'dwSkyTop', 'dwSkyHor', 'dwSkyGlow', 'dwSkyDir');
+      if (!uniforms.includes('dwPs1')) uniforms.push('dwPs1', 'dwCourt', 'dwAff', 'dwLine', 'dwLineSeed', 'dwSkyTop', 'dwSkyHor', 'dwSkyGlow', 'dwSkyDir');
       if (opts) {
         const before = opts.processFinalCode;
         opts.processFinalCode = (type, code) => {
@@ -128,7 +143,7 @@ function installPS1(scene, engine) {
       }
       return prev ? prev(name, uniforms, ubos, samplers, defines, attribs, opts) : name;
     };
-    m.onBindObservable.add(() => {
+    m.onBindObservable.add((mesh) => {
       const e = m.getEffect(); if (!e) return;
       const on = PS1.enabled, lv = Math.pow(2, PS1.colorBits) - 1;
       e.setFloat('dwAff', on && !m._dwNoWarp ? PS1.warp : 0);      // m._dwNoWarp: no texture sliding on this one (the far city's faces are too big for it)
@@ -137,7 +152,11 @@ function installPS1(scene, engine) {
       const K = PS1.sky, dl = Math.hypot(K.dir[0], K.dir[1]) || 1;
       e.setFloat3('dwSkyTop', K.top[0], K.top[1], K.top[2]); e.setFloat3('dwSkyHor', K.hor[0], K.hor[1], K.hor[2]);
       e.setFloat4('dwSkyGlow', K.glow[0], K.glow[1], K.glow[2], K.fall);
-      e.setFloat4('dwSkyDir', K.dir[0] / dl, K.dir[1] / dl, K.haze, m._dwSky ? 1 : m._dwMul ? 2 : 0);
+      if (mesh?._dwDistrict) {
+        const {mist, concrete, shadow} = PS1.court;
+        e.setFloat3('dwCourt', mist / 100, concrete / 100, shadow / 100);
+      }
+      e.setFloat4('dwSkyDir', K.dir[0] / dl, K.dir[1] / dl, K.haze, m._dwSky ? 1 : m._dwMul ? 2 : mesh?._dwDistrict ? -1 : 0);
       e.setFloat4('dwPs1', on && PS1.wobble > 0 ? state.snap[0] : 0, on ? state.snap[1] : 0, on && PS1.colorBits < 8 ? lv : 0, Math.min(9, PS1.dither) + 10 * (PS1.ditherType || 0));
     });
   };

@@ -4,7 +4,7 @@
  const tau=2*Math.PI, sides=[-1,1], F=-55.6;
  const add=(a,b)=>a.map((v,i)=>v+b[i]), sub=(a,b)=>a.map((v,i)=>v-b[i]), mul=(a,k)=>a.map(v=>v*k);
  const cross=([a,b,c],[d,e,f])=>[b*f-c*e,c*d-a*f,a*e-b*d], norm=a=>mul(a,1/(Math.hypot(...a)||1));
- function forge(emit, separateSeven=false) {
+ function forge(emit, separateSeven=false, pierFoot=null) {
   let seed=202643;
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
   let sheet=false,positions=[],indices=[],colors=[],uvs=[],normals=[];
@@ -25,7 +25,7 @@
       uvs[j]=(Math.abs(normals[i])>.7?z:x)/pitch;
       uvs[j+1]=y/pitch;
       // Three full formwork repeats between the porch and the coping.
-      if(name.startsWith('North') && Math.abs(x)<=12 && y<=21.65)
+      if(name.startsWith('North') && y<=21.65)
        uvs[j+1]=y<=5.56?y/5.56:1+3*(y-5.56)/(21.65-5.56);
      }
     }
@@ -122,32 +122,39 @@
   cast(-12,12,21.65,21.74,6.12,10,222);
   // Depth behind the aperture, including side returns.
   cast(-2.65,2.65,7.2,20.55,6.66,6.9,17);
-  // Low side chapel and the offset bell wall. Its two blades frame a single strip of sky.
-  cast(-32,-12,0,5.2,9.1,24,61);
-  cast(-32,-12,5.2,8.35,6.38,24,150);
-  cast(-32,-12,8.35,8.45,6.37,24,225);
-  for(let i=0;i<4;i++)cast(-31.8+6*i,-31+6*i,0,5.2,6.9,9.5,111);
-  cast(14.8,17.7,0,34.2,5.6,13.3,124);
-  cast(18.64,20.13,0,34.2,5.6,13.3,92);
-  cast(17.7,18.64,29.4,30.3,6.45,12.3,47);
-  cast(12,32,0,4.2,9.08,25,62);
-  cast(12,32,4.2,5.1,7.8,25,147);
-  // Bell tower and the sheltered returns. The main sloping plane stays unbroken.
-  flute(16.25,5.58,0,34.2,5,.53,.53,138);
-  flute(19.385,5.58,0,34.2,3,.46,.42,119);
+  // Two bays on each side. The recessed wall sits well behind the
+  // bearing line, with a narrow band of shadow below the parapet.
+  for(const s of sides){
+   const X=(l,r)=>s<0?[-r,-l]:[l,r];
+   const beam=(y,Y,z,Z,L)=>cast(...X(12,23.2),y,Y,z,Z,L);
+   beam(0,4.65,9.1,12,44);
+   beam(4.65,5.32,5.36,12,108);
+   beam(5.32,6.22,7.55,12,23);
+   // Set the joints over the bearing centres. The underside steps back
+   // to expose the dark line between the edge beam and the floor.
+   beam(6.22,6.46,5.22,12,58);
+   beam(6.46,7.96,5.18,12,49);
+   for(const [a,b] of [[12,13],[13.06,17.47],[17.53,21.97],[22.03,23.2]])
+    cast(...X(a,b),6.46,7.96,4.88,5.24,143);
+   beam(7.96,8.06,4.84,12,216);
+   for(const u of [13,17.5,22]){
+    // A split pier flares into a head under the projecting floor.
+    cast(...X(u-.77,u+.77),0,3.48,6.54,9.27,73);
+    for(const offset of [-.77,.14]){
+     const span=X(u+offset,u+offset+.63);
+     section(...span,[[0,5.94],[3.48,6.34],[3.48,6.65],[0,6.65]],[118,80,28,26]);
+    }
+    section(...X(u-.92,u+.92),[[3.48,6.28],[4.65,5.53],[4.65,9.24],[3.48,9.24]],[137,92,45,31]);
+    cast(...X(u-.54,u+.54),5.32,6.22,6.23,7.7,69);
+   }
+   // Deep board-formed reveals between the piers.
+   for(const u of [15.25,19.75])flute(s*u,9.07,.03,4.64,6,.42,.36,64);
+  }
+  // Sheltered returns. The main sloping plane stays unbroken.
   for(const side of sides){
    flute(side*3.52,3.64,.01,5.55,3,.34,.22,125);
    flute(side*8.1,7.72,.5,5.54,9,.51,.64,69);
   }
-  // Cut a run of shadowed gallery windows into the west return.
-  for(let j=0;j<9;j++){
-   const u=-31.68+2.14*j;
-   cast(u,u+1.91,6.02,7.27,6.33,6.4,19);
-   cast(u-.08,u+2.01,5.88,6.03,5.97,6.4,112);
-   cast(u-.08,u+2.01,6.03,6.08,5.97,6.4,202);
-   cast(u-.12,u+.06,6.04,7.46,5.97,6.41,136);
-  }
-  // Warm grey in the shade. The chapel remains the only light source.
   finish('North • sanctuary',0,[0,0,0],true);
   for(const s of sides){
    // A narrow joint borrows light from the nave, even before the leaves part.
@@ -155,113 +162,122 @@
    finish('Vestibule '+s,0,[0,0,0],true);
   }
 
-  // West. A continuous, faceted concrete ramp coiling round a service core.
-  // All changes in level are made by the pitch of one ribbon.
-  const drum=(r,a,y)=>[-58.8+Math.cos(a)*r,y,-24+Math.sin(a)*r];
-  function helix(r,R,y,h,start,turns,rise,L){
-   const N=Math.ceil(turns*32),v=(i,rad,dy)=>drum(rad,start+tau*turns*i/N,y+dy+rise*i/N);
-   for(let i=0;i<N;i++){
-    const j=i+1,a=start+tau*turns*(i+.5)/N;
-    const k=.65+.35*Math.cos(a-.55);
-    face(v(i,R,0),v(j,R,0),v(j,R,h),v(i,R,h),L*k,.94);
-    q(v(i,r,0),v(j,r,0),v(j,r,h),v(i,r,h),L*.42);
-    q(v(i,R,h),v(j,R,h),v(j,r,h),v(i,r,h),L*1.27);
-    q(v(i,R,0),v(j,R,0),v(j,r,0),v(i,r,0),L*.23);
+  // MOYAMOYA district towers, recast for the Mill's raised court.
+  // Local depth faces the street. The blind plinth replaces the service bays.
+  function tower(x,z,side,width,height,facing=1){
+   const w=width/2;
+   function slab(l,r,b,f,y,Y,tone=1,retreat=0){
+    const pt=(u,d,h)=>side?[x+side*d,h,z-side*u]:[x+facing*u,h,z+facing*d];
+    const ring=(h,t)=>[pt(l,b-t,h),pt(r,b-t,h),pt(r,f-t,h),pt(l,f-t,h)];
+    const foot=ring(y,0),head=ring(Y,retreat);
+    q(...foot,26*tone);q(...head,196*tone);
+    for(let i=0;i<4;i++){
+     const j=(i+1)%4;
+     face(foot[i],foot[j],head[j],head[i],[54,71,136,89][i]*tone,.58);
+    }
    }
-   if(rise)for(const i of [0,N])q(v(i,r,0),v(i,R,0),v(i,R,h),v(i,r,h),L*.55);
-  }
-  helix(6,7,-2.1,27,0,1,0,118);
-  helix(7,13,-2.1,1,-2,3.25,19.5,96);
-  helix(12.56,13,-1.1,1.48,-2,3.25,19.5,156);
-  helix(12.54,13.03,.38,.09,-2,3.25,19.5,213);
-  for(let i=0;i<6;i++){
-   const a=tau*(i+.5)/6,p=drum(10.25,a,8.3);
-   box(...p,1.02,20.6,1.2,83);
-  }
-  cast(-74,-66,-2.3,21,-53,10,61);
-  // Landings enter the two wings at the ribbon ends.
-  cast(-63,-50,17.3,18.52,-16,-10.2,137);
-  cast(-57,-50,18.52,19.87,-14.3,-11,140);
-  cast(-70,-49,-2.3,8,-48,-35,89);
-  cast(-69,-47,8,11.1,-50,-33,146);
-  cast(-71,-46,-2.3,10,-11,10,111);
-  cast(-71,-49,10,12.8,-11,10,35);
-  cast(-71,-46,12.8,20,-11,10,147);
-  cast(-70,-45.9,20,20.19,-11,10,220);
-  // Stair core projects past the ribbon so it reads against the sky.
-  cast(-55,-46.24,-2.28,30,-11.15,-4,92);
-  flute(-46.22,-7.57,-2.27,30,8,.86,1.12,140,1);
-  flute(-50.62,-11.18,-2.27,30,9,.84,.78,132);
-  finish('West • spiral',0,[0,0,0],true);
-
-  // South. A tidal gate through two battered abutments, spanning the axis of the stair.
-  // Stepped voids are left open to the distant sky behind the bridge.
-  for(const s of sides){
-   const X=(a,b)=>s<0?[-b,-a]:[a,b];
-   cast(...X(6,57),-2.3,8.55,-68,-57,62);
-   box(s*6.55,3.05,-54.6,2.24,11,7.3,123,s*3.5);
-   for(let j=0;j<6;j++){
-    const x=10.5+6*j;
-    cast(...X(x,x+1.15),-2.25,8.55,-58,-51,107);
+   const flank=side!==0 || facing<0;
+   const tiers=3, crown=height-3*(tiers+1);
+   slab(-w,w,-12,0,-2.1,crown,flank ? .15 : .54);
+   for(const l of [-w,w-2.4]){
+     slab(l,l+2.4,-3,5.9,-1.9,6,1,4.4);
+     if(flank){
+       // Raked pier heads carry the projecting top storey. A recessed
+       // joint divides each pair of cheeks and continues down the shaft.
+       for(const edge of [l,l+1.52]){
+         slab(edge,edge+.88,-.2,5.87,-1.89,6,1.09,3.92);
+         slab(edge,edge+.88,1.4,1.95,6,crown-5,.94);
+         slab(edge,edge+.88,-2.8,1.95,crown-5,crown,1.08,-2.95);
+       }
+       slab(l-.18,l+2.58,-1,5.08,crown,crown+1.42,.89);
+     }else slab(l-.14,l+2.54,-1,1.5,crown-3,crown,1,-1.65);
+     slab(l,l+2.4,-1,1.5,6,height-3);
    }
-   cast(...X(8,52),10.22,19.1,-68,-57.3,49);
-   for(let j=0;j<7;j++)cast(...X(8+6*j,9+6*j),10,19.2,-58,-53.1,98);
-   cast(...X(7.4,52),18.55,22,-68,-52.35,133);
-   cast(...X(7.4,52),22,22.1,-68,-52.33,212);
-   cast(...X(24,39),22,32,-68,-58,75);
+   // A deep transfer beam spans the two battered feet. The pockets
+   // between the ribs stay open down to its recessed bearing course.
+   if(flank){
+     slab(2.4-w,w-2.4,-.25,2.48,4.35,5.48,.91);
+     slab(2.4-w,w-2.4,-.25,1.96,5.48,5.8,.38);
+     slab(2.4-w,w-2.4,-.12,.16,-2.08,1.05,.35);
+   }else slab(-w+2.4,w-2.4,0,1,3.6,5.8);
+   const bays=side?8:Math.round((width-4.8)/2);
+   for(let i=1;i<bays;i++){
+     const u=(i/bays-.5)*(width-4.8);
+     if(flank && i%2===0){
+       // A continuous pier bears the flared head directly under the rib.
+       slab(u-.56,u+.56,-.2,1.65,-2.1,3.16,.84);
+       slab(u-.68,u+.68,-.25,1.82,-2.1,.48,.68);
+       slab(u-.56,u+.56,-1,1.65,3.16,4.35,1,-.65);
+       if(side && pierFoot) pierFoot(x+side*1.82,z-side*u,.68);
+       slab(u-.5,u+.5,-.1,1.94,5.8,crown-4,1.05);
+       slab(u-.5,u+.5,-2,1.94,crown-4,crown,1,-1.66);
+     }else{
+       slab(u-.46,u+.46,0,1.22,5.8,crown-1.8);
+       slab(u-.46,u+.46,-1.2,1.22,crown-1.8,crown,1,-1.13);
+     }
+   }
+   for(let h=9;h<crown-1;h+=4)slab(2.4-w,w-2.4,0,.32,h,h+.48,flank ? .32 : .69);
+   for(let i=0;i<tiers;i++){
+     const y=crown+3*i,d=flank?3.6-.94*i:2.35-.52*i;
+     slab(-w,w,-12,d,y,y+2.05);
+     slab(-w,w,-12,-.55,y+2.05,y+3,flank ? .12 : .42);
+   }
+   slab(-w,w,-12,.6,height-3,height);
+   slab(1.6-w,w-1.6,-11,-1,height,height+4.5,.91);
   }
-  cast(-52,52,8.54,10.24,-58,-50.92,123);
-  cast(-52,52,10.24,10.34,-58,-50.9,222);
-  cast(-28,-3,-2.25,24,-104,-94,112);
-  cast(3,27,-2.25,18,-102,-91,112);
-  for(const s of sides)flute(s*31.5,-57.98,22,32,14,1.04,-.8,104);
+  for(const side of sides){
+   tower(-23*side,-30,side,22,side===1?34:37);
+   tower(-23*side,-8,side,22,side===1?43:40);
+   const X=(l,r)=>side===1?[-r,-l]:[l,r];
+   // Carry the end wall from the gallery to the side tower's roof.
+   // The inner fins grow from the parapet so the arcade stays walkable.
+   const roof=side===1?43:40;
+   cast(...X(23,35),-2,roof,3,10,75);
+   for(const z of [3.06,5.18,7.3]){
+    cast(...X(21.48,23.08),9.12,roof-3,z,z+1.36,107);
+    flute(-side*21.47,z+.68,9.12,roof-3,3,.43,.42,136,side);
+   }
+   cast(...X(20.45,23.1),8.06,9.12,3.02,9.3,127);
+   cast(...X(20.86,23.1),roof-3,roof-1.55,3.01,9.36,132);
+   cast(...X(22.36,23.1),roof-1.55,roof,3.01,9.36,93);
+   cast(...X(27,35),-2,27,-47,-41,70);
+   cast(...X(32,47),-2,48,-47,-13,76);
+   finish(side===1?'West • spiral':'East • terraces',0,[0,0,0],true);
+  }
+  for(const [x,h] of [[-20,36],[0,44],[20,32]])tower(x,-46,0,20,h);
   finish('South • bridge',0,[0,0,0],true);
 
-  // East. Deep balconies rise from one colonnade, stepping away from the court.
-  for(let k=0;k<4;k++){
-   const x=46.6+3.8*k, y=4.5+k*5.2;
-   cast(x+3.3,73,y,y+5.2,-48,12,27);
-   cast(x, x+4.2,y,y+1.44,-48,12,185);
-   cast(x-.04,x+4.2,y+1.44,y+1.56,-48,12,222);
-   for(let j=0;j<10;j++){
-    const z=-48+j*6;
-    cast(x+2.12,x+4,y+1.44,y+5.2,z,z+.72,111);
+  // Fallen wall panels from the district. Each carries a broken row of bars.
+  for(const [x,z,w,y,angle] of [[-16,-40,6,1,.26],[-11,-39.5,5,.45,.52],
+    [-5,-38.8,4,.12,-.67],[0,-39.7,6,1,.44],[4,-38.4,3,-.44,-.36],
+    [10,-39.5,6,.53,-.48],[16,-40,5,.95,.72]]){
+   const c=Math.cos(angle),s=Math.sin(angle);
+   const local=(u,h,d)=>[x+u*c-h*s,y+u*s+h*c,z+d];
+   const layer=h=>[[-w/2,-1],[w/2,-1],[w/2,1],[-w/2,1]].map(([u,d])=>local(u,h,d));
+   const bottom=layer(-.82),top=layer(.56),cap=layer(.68);
+   q(...bottom,52);q(...cap,231);
+   for(let i=0;i<4;i++){
+    const j=(i+1)%4;
+    face(bottom[i],bottom[j],top[j],top[i],[69,105,136,84][i],.45);
+    q(top[i],top[j],cap[j],cap[i],198);
+   }
+   const end=Math.sign(angle);
+   for(const [d,h,length,bend] of [[-.72,.31,.93,.19],[-.29,-.22,.65,-.16],
+     [.18,.28,1.16,-.29],[.69,.06,.77,.24]]){
+    const bar=(u,v,t)=>local(end*(w/2+u),v,t);
+    tube([bar(-.06,h,d),bar(length*.55,h,d),bar(length,h+bend,d+.16*Math.sin(x+4*d))],.032,44);
    }
   }
-  for(let j=0;j<10;j++){
-   const z=-48+j*6;
-   cast(47.35,54,-2.4,4.5,z,z+1,99);
-  }
-  cast(54,73,-2.3,4.5,-48,12,53);
-  cast(61.8,73,23.82,25.3,-48,12,152);
-  // Lift shafts anchor the terrace. Aligned horizontal shadows join the bays.
-  for(const z of [-43,-7]){
-   cast(45.8,63,-2.3,29.5,z,z+4.1,126);
-   cast(45.65,45.83,6.1,28.3,z+.74,z+1.01,26);
-  }
-  for(const z of [-43,-7]){
-   flute(45.61,z+2.05,-2.28,29.49,6,.65,1.12,145,-1);
-   flute(50.87,z-.02,4.5,29.49,9,.85,.81,116);
-  }
-  finish('East • terraces',0,[0,0,0],true);
-
-  // Separate skyline sheets. One broad opening above the sanctuary.
+  finish('Fallen panels',0,[0,0,0],true);
+  // Carry the court walls above the frame. The inner pair leaves a
+  // 24 m opening over the chapel, with the far roofs fading into fog.
   for(const s of sides){
-   cast(s<0?-60:36,s<0?-36:60,-2,21,14,36,99);
-   cast(s<0?-104:86,s<0?-92:103,-2,35,-18,24,104);
-   cast(s<0?-69:29,s<0?-29:69,-2,32,40,72,88);
+   tower(26*s,16,0,18,s<0?43:41,-1);
+   tower(22*s,38,0,20,s<0?46:48,-1);
+   tower(41*s,36,0,18,s<0?44:42,-1);
+   tower(39*s,62,0,24,s<0?46:45,-1);
   }
-  cast(-44,-20,-2,51,57,78,95);
-  cast(10,17,-2,48,73,80,83);
-  cast(-65,-37,-2,43,-83,-69,86);
   finish('Skyline',0,[0,0,0],true);
-  // The sole exterior line runs along the west elevation behind the chapel.
-  for(let k=0;k<2;k++)wire([[-47,13+k*.36,8],[-39,10.4+k*.36,9],[-32,9.8+k*.36,10],[-23,10.6+k*.36,11],[-8.7,15+k*.36,12]],.058,31,3);
-  // Stair core projects past the ribbon so it reads against the sky.
-  cast(-55,-46.24,-2.28,30,-11.15,-4,92);
-  flute(-46.22,-7.57,-2.27,30,8,.86,1.12,140,1);
-  flute(-50.62,-11.18,-2.27,30,9,.84,.78,132);
-  finish('West feed',0);
   // A single span bears on two haunches under each exposed roof beam.
   // Leave the first and last bays clear for the organ and altar.
   for(let z=18.3;z<42;z+=4){
@@ -909,8 +925,13 @@
     if(stone){a._dwNoWarp=true;a.diffuseTexture=K.dyn(K.panels(93,{bands:3,streaks:21}),true);}
    }
    m.layerMask=1<<room;
+   m._dwDistrict=name==='Skyline'||name==='West • spiral'||name==='East • terraces';
    m.material=mats[key];pieces[name]=m;
-  },separateSeven);
+  },separateSeven,(x,z,halfWidth)=>{
+   const edge=Math.abs(x)-.3;
+   K.blocker((px,pz,py)=>py>=-1.8 && py<=0 && Math.sign(x)*px>edge &&
+     Math.abs(pz-z)<halfWidth+.3);
+  });
   if(separateSeven){
    for(const s of sides)pieces['Lid 07 '+s].parent=pieces['Lid 1 '+s];
    K.answerSeven=k=>{for(const s of sides)pieces['Lid 07 '+s].position.x=s*.082*k;};

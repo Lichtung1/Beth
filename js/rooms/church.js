@@ -19,7 +19,13 @@ BETH_ROOM(0, function (K) {
   // board-marked concrete: TEX.wall gives the bands and tie holes; add the vertical panel joints
   function panels(seed, o) {
     const c = TEX.wall(seed, o), g = c.getContext("2d"), n = c.width;
-    g.fillStyle = "rgba(0,0,0,0.38)"; g.fillRect(0, 0, 1, n); g.fillRect(n >> 1, 0, 1, n);
+    // Keep the three exterior pour joints readable in the lower mip levels.
+    if (o.bands === 3) {
+      g.fillStyle = "rgba(0,0,0,0.29)";
+      for (let i = 0; i < 3; i++) g.fillRect(0, Math.round(i * n / 3), n, 1);
+    }
+    g.fillStyle = o.bands === 3 ? "rgba(0,0,0,0.27)" : "rgba(0,0,0,0.38)";
+    g.fillRect(0, 0, 1, n); g.fillRect(n >> 1, 0, 1, n);
     g.fillStyle = "rgba(255,255,255,0.07)"; g.fillRect(1, 0, 1, n); g.fillRect((n >> 1) + 1, 0, 1, n);
     return fine(c, seed);
   }
@@ -54,22 +60,28 @@ BETH_ROOM(0, function (K) {
   const LOW = -1.8, SZ0 = -9, SZ1 = -2, SX = 14;
   // Bake shelter into snow vertices. Leave the walk down the centre pale.
   function snowField(level,rows){
-    const cols=[-140,-65,-49,-43,-31,-19,-12,-4,0,4,12,19,31,43,49,65,140];
+    const cols=level===LOW ?
+      [-140,-65,-49,-43,-31,-23,-19,-16,-13,-11,-8,-6,-4,-2,0,2,4,6,8,11,13,16,19,23,31,43,49,65,140] :
+      [-140,-65,-49,-43,-31,-19,-12,-4,0,4,12,19,31,43,49,65,140];
     const pos=[],indices=[],uvs=[],colors=[],normals=[],N=cols.length;
     rows.forEach((z,j)=>cols.forEach((x,i)=>{
       const ax=Math.abs(x), t=j*N+i;
-      pos.push(x,level,z);normals.push(0,1,0);uvs.push(x/6,z/6);
+      // The collapsed panels settle into windpack behind the spawn.
+      const ridge=level===LOW && z<-36 ? Math.min(1,(-36-z)/6) : 0;
+      const bank=ridge*(3.18+.79*Math.sin(i*1.72)+.62*Math.cos(i*.65));
+      pos.push(x,level+bank,z);uvs.push(x/6,z/6);
       const ramp=(a,b,t)=>Math.min(1,Math.max(0,(t-a)/(b-a)));
-      const edge=.42*ramp(29,49,ax), back=.38*ramp(-36,-54,z);
+      const edge=level===LOW ? .42*ramp(14,23,ax):.42*ramp(29,49,ax), back=.38*ramp(-36,-46,z);
       const porch=.65*ramp(1,7,z)*(1-ramp(12,19,ax)), wing=.29*ramp(0,9,z);
       const k=.97-Math.max(edge,back,porch,wing);
       colors.push(k*.96,k,Math.min(1,k+.054),1);
       if(i*j)indices.push(t-N-1,t-N,t,t-N-1,t,t-1);
     }));
+    BABYLON.VertexData.ComputeNormals(pos,indices,normals);
     const m=new BABYLON.Mesh('snowfield',scene),v=new BABYLON.VertexData();
     Object.assign(v,{positions:pos,indices,normals,colors,uvs});v.applyToMesh(m);K.put('plaza',m);
   }
-  snowField(LOW,[-115,-65,-54,-49,-43,-38,-31,-24,-18,-12,SZ0]);
+  snowField(LOW,[-115,-65,-54,-49,-45,-42,-40,-38,-37,-36,-31,-24,-18,-12,SZ0]);
   snowField(0,[SZ1,0,2,3.6,5,7,8.4,10]);
   K.slab("plaza", -140, -SX - 0.05, -3, 0, SZ0, SZ1); K.slab("plaza", SX + 0.05, 140, -3, 0, SZ0, SZ1);      /* clear of the retaining walls' faces */
   for (let i = 0; i < 10; i++) K.slab("plaza", -SX + 0.03, SX - 0.03, -3,      /* 3 cm in from the walls either side: flush, they flickered */ LOW + 0.18 * (i + 1), SZ0 + 0.7 * i, SZ0 + 0.7 * (i + 1));
@@ -662,16 +674,23 @@ BETH_ROOM(0, function (K) {
 
   // ---------------- walking ----------------
   let open = false;
-  const low = K.W(-45, 45, -45, SZ0, LOW);
-  K.W(-SX + 0.2, SX - 0.2, SZ0, SZ1, LOW, 0, "z"); K.W(-45, -SX - 0.8, SZ0 + 0.4, SZ1, 0); K.W(SX + 0.8, 45, SZ0 + 0.4, SZ1, 0);
-  const fore = K.W(-45, 45, SZ1, 9.0, 0);
-  // Retain the whole centreline and both paths around the belfry.
+  // The bank begins at -36. The raked tower feet project 5.9 m from
+  // the side walls, with room to walk into the recesses between them.
+  const low = K.W(-22.65,22.65,-36,SZ0,LOW);
+  K.W(-SX+.2,SX-.2,SZ0,SZ1,LOW,0,"z");
+  K.W(-22.65,-SX-.8,SZ0+.4,SZ1,0);
+  K.W(SX+.8,22.65,SZ0+.4,SZ1,0);
+  const fore = K.W(-22.65,22.65,SZ1,9,0);
+  K.blocker((x,z,y)=>y>=LOW && y<=0 && Math.abs(x)>16.8 &&
+    ((z>-21.7 && z<-16.3) || (z> .3 && z<3.3)));
+  // Keep the centreline clear and stop at the backs of both galleries.
   for(const s of [-1,1]){
     const block=(a,b,z)=>K.hole(fore,{x0:s<0?-b:a,x1:s<0?-a:b,z0:z,z1:9.1});
     block(.97,3,6.05);block(2.69,4.35,3.33);block(4,10.8,3.86);block(10.5,12.25,3.33);
+    // Recessed back wall and split gallery piers, with shoulder clearance.
+    block(12,23,8.42);
+    for(const u of [13,17.5,22])block(u-1.07,u+1.07,5.64);
   }
-  for(const [x0,x1,z0] of [[14.54,17.97,5.29],[18.36,20.42,5.29],[-32.3,-12,8.78],[-32.1,-30.7,6.6],[-26.1,-24.7,6.6],[-20.1,-18.7,6.6],[-14.1,-12.7,6.6]])
-   K.hole(fore,{x0,x1,z0,z1:9.1});
   posts.forEach(([x, z]) => K.hole(low, { x0: x - 0.4, x1: x + 0.4, z0: z - 0.4, z1: z + 0.4 }));
   K.W(-0.95, 0.95, 8.8, 11.4, 0);
   const nave = K.W(-6.6, 6.6, 11.2, 33, 0);

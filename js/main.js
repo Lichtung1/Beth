@@ -78,6 +78,15 @@
   }
   // options kept between visits (MENU > OPTIONS): control layout, the CRT overlay, render height
   const opt = { get(k, d) { try { const v = localStorage.getItem("beth." + k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("beth." + k, v); } catch (e) {} } };
+  const courtControls = [
+    ["mist", "Mist", 35, 170, 170],
+    ["concrete", "Concrete light", 45, 160, 160],
+    ["shadow", "Shadow depth", 0, 100, 68]
+  ];
+  for (const [key,,min,max,base] of courtControls) {
+    const saved = Number(opt.get("court." + key, base));
+    PS1.court[key] = Number.isInteger(saved) && saved >= min && saved <= max ? saved : base;
+  }
   const cfg = { stick: params.get("stick") || opt.get("stick", mobile ? "split" : "right"), crt: opt.get("crt", "on"), render: opt.get("render", "auto"), dither: +opt.get("dither", 0), damt: +opt.get("damt", 1), bits: +opt.get("bits", 5), weather: opt.get("weather", "snow"), her: params.get("her") || opt.get("her", "wire") };
   const DITHERS = ["FINE", "COARSE", "NOISE", "FAT"], DAMTS = [0, 0.5, 1, 2, 4], BITS = [5, 4, 3, 6, 8];
   function applyCfg() {
@@ -279,6 +288,11 @@
     down = null;
   });
   addEventListener("keydown", (e) => {
+    if (!sheet.hidden && e.key !== "Escape" && sheet.contains(e.target)) return;
+    if (menuTab === "court" && !sheet.hidden) {
+      if (e.key === "Escape" && sheet.classList.contains("on")) finishCourt();
+      return;
+    }
     if (!entered) { if (booted && (e.key === "Enter" || e.key === " ")) enter(false); return; }
     if (e.key === "Escape") { closePanel(); closeSheet(); if (!cut || cut.stage === 3) closeSecret(); return; }
     if ((e.key === "e" || e.key === "E" || e.key === "Enter") && sheet.hidden && !panel && !cut && !glide) { const h = centrePick(); if (h) { react(h); return; } }      // v37: E (or Enter) works what the ring is on
@@ -520,9 +534,35 @@
     if (i > 0) setTimeout(() => showHint(), 5200);
   }
 
-  // the MENU, three leaves: BAND (about, the record, shows, releases, links: all from content.js), ROOMS (with a way
+  // the MENU: BAND (about, the record, shows, releases, links: all from content.js), ROOMS (with a way
   // round the checkpoints) and OPTIONS (sound, the CRT overlay, which side the stick is on, render height)
   let menuTab = "band";
+  let courtView = 0;
+  function finishCourt() {
+    if (entered) closeSheet();
+    else {
+      menuTab = "band";
+      buildIndex();
+      $('#sheet [data-tab="court"]').focus();
+    }
+  }
+  function courtPanel() {
+    return `<section class="court-panel" aria-label="Courtyard lighting">
+      <div class="court-bar"><strong>COURTYARD</strong><button type="button" data-defaults>RESET</button><button type="button" data-done>DONE</button></div>
+      ${courtControls.map(([key,label,min,max]) => `<label>${label}
+        <input type="range" data-court="${key}" min="${min}" max="${max}" value="${PS1.court[key]}">
+        <span aria-hidden="true">${PS1.court[key]}%</span></label>`).join("")}
+      <div class="court-views" role="group" aria-label="Preview direction">
+      ${[[-1,"LEFT"],[0,"FRONT"],[1,"RIGHT"]].map(([dir,label]) => `<button type="button" data-view="${dir}" aria-pressed="${dir===courtView}">${label}</button>`).join("")}</div>
+    </section>`;
+  }
+  $("#sheet-body").addEventListener("input", ({target}) => {
+    const key = target.dataset.court;
+    if (!key) return;
+    PS1.court[key] = target.valueAsNumber;
+    target.nextElementSibling.textContent = target.value + "%";
+    opt.set("court." + key, target.value);
+  });
   const OPTS = [
     ["sound", "Sound", () => (SOUND.on ? "ON" : "OFF")],
     ["crt", "Screen", () => (cfg.crt === "on" ? "CRT" : "CLEAN")],
@@ -550,8 +590,15 @@
     applyCfg(); buildIndex();
   }
   function buildIndex() {
+    document.body.classList.toggle("tune-court", menuTab === "court");
+    if (menuTab === "court") {
+      $("#sheet-body").innerHTML = courtPanel();
+      sheet.scrollTop = 0;
+      $("#sheet input").focus({preventScroll:true});
+      return;
+    }
     const r = S.release, A = S.about || {};
-    const tabs = `<nav class="tabs">${[["band", "BAND"], ["rooms", "ROOMS"], ["options", "OPTIONS"]].map(([k, l]) => `<button type="button" data-tab="${k}"${k === menuTab ? ' class="on"' : ""}>${l}</button>`).join("")}</nav>`;
+    const tabs = `<nav class="tabs">${[["band", "BAND"], ["rooms", "ROOMS"], ["options", "OPTIONS"], ...(room===0 && P.z<9.6 && !glide ? [["court","COURT"]] : [])].map(([k, l]) => `<button type="button" data-tab="${k}"${k === menuTab ? ' class="on"' : ""}>${l}</button>`).join("")}</nav>`;
     const rooms = ROOMS.map((n, i) => {
       if (i <= solved) return `<li><button type="button" data-room="${i}">${esc(n.label)}</button><span>${i === room ? "here" : ""}</span></li>`;
       if (i === solved + 1) return `<li class="skip"><button type="button" data-skip="${i}">${esc((S.skip && S.skip[i - 1]) || "go round")}</button><span>${esc(n.label)}</span></li>`;
@@ -577,6 +624,20 @@
   }
   $("#sheet-body").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
+    if (b.hasAttribute("data-done")) { finishCourt(); return; }
+    if (b.hasAttribute("data-defaults")) {
+      for (const [key,,,,base] of courtControls) {
+        const slider = sheet.querySelector('[data-court="' + key + '"]');
+        slider.value = base;
+        slider.dispatchEvent(new Event("input", {bubbles:true}));
+      }
+      return;
+    }
+    if (b.dataset.view != null) {
+      courtView = Number(b.dataset.view);
+      for (const item of sheet.querySelectorAll("[data-view]")) item.setAttribute("aria-pressed", String(item === b));
+      return;
+    }
     if (b.hasAttribute("data-reset")) {
       if (!window.confirm("Start over in the snow? This clears puzzle progress and B-SIDE return effects. Your settings will stay the same.")) return;
       const restart = new URL(location.href);
@@ -584,7 +645,7 @@
       location.replace(restart);
       return;
     }
-    if (b.dataset.tab) { menuTab = b.dataset.tab; buildIndex(); SOUND.sfx("click"); return; }
+    if (b.dataset.tab) { courtView = 0; menuTab = b.dataset.tab; buildIndex(); SOUND.sfx("click"); return; }
     if (b.dataset.opt) { setOpt(b.dataset.opt); SOUND.sfx("click"); return; }
     if (!entered && (b.dataset.room != null || b.dataset.skip != null)) enter(true);      // picking a room from the start menu goes in
     if (b.dataset.room != null) travel(+b.dataset.room);
@@ -611,7 +672,7 @@
     const m = $("#maker"); if (m) { m.classList.add("lit"); setTimeout(() => m.scrollIntoView({ block: "center", behavior: "smooth" }), 120); setTimeout(() => m.classList.remove("lit"), 4000); }
   }
   $("#index").addEventListener("click", () => { releaseInput(); menuTab = "band"; buildIndex(); sheet.hidden = false; requestAnimationFrame(() => sheet.classList.add("on")); SOUND.sfx("click"); });
-  function closeSheet() { leaveIntro(); sheet.classList.remove("on"); setTimeout(() => (sheet.hidden = true), 400); }
+  function closeSheet() { document.body.classList.remove("tune-court"); leaveIntro(); sheet.classList.remove("on"); setTimeout(() => (sheet.hidden = true), 400); }
   // v37 THE START: when it has loaded the menu is open on BAND, over the title, with ENTER beside it (#start). ENTER
   // (or Enter on a keyboard, or picking a room) goes in; CLOSE leaves the title's own enter buttons.
   function openIntro() { menuTab = "band"; buildIndex(); sheet.classList.add("intro"); document.body.classList.add("intro"); $("#start").hidden = false; sheet.hidden = false; requestAnimationFrame(() => sheet.classList.add("on")); }
@@ -879,6 +940,11 @@
     // the lens: each place has its own focal length (world.js K.lens), eased over a second or two, so the picture
     // tightens in a doorway or a tunnel, opens when a room opens, and draws in on her
     { const approach = room === 0 && innerHeight > innerWidth ? 1 + .18 * Math.min(1, Math.max(0, (-P.z - 5) / 13)) : 1; const want = cut || glide ? 1 : approach * world.lensAt(P.x, P.y + EYE, P.z) * (world.fx.lens || 1); lensK += (want - lensK) * Math.min(1, dt * 0.9); if (!st.focus) camera.fov *= lensK; }
+    // Preview the towers without turning the player or changing the walking heading.
+    if (menuTab === "court" && sheet.classList.contains("on") && !glide && !cut) {
+      const yaw = courtView * 1.16;
+      dir = new V3(Math.sin(yaw), courtView ? .38 : .205, Math.cos(yaw));
+    }
     camera.setTarget(camera.position.add(dir.normalize().scale(10)));
     // the warp (a room asks for it: world.fx.warp): the lens widens, so what you walk toward falls away from you and the
     // room draws out long, and the horizon leans slowly from side to side. It lets go at once when the room drops it.

@@ -195,27 +195,35 @@
     o = o || {};
     const size = 128, r = rng(seed), h = new Float32Array(size * size);
     const base = fbm(size, r, 3, 5), blot = noise(size, 5, 3, r), fine = noise(size, 64, 64, r);
-    const bands = o.bands || 4, bh = size / bands, tone = []; for (let i = 0; i < bands; i++) tone.push((r() - 0.5) * 0.09);
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-      const i = y * size + x, by = y % bh;
-      let v = 0.5 + (base[i] - 0.5) * 0.75 + (blot[i] - 0.5) * 0.22 + (fine[i] - 0.5) * 0.1 + tone[Math.floor(y / bh)];
-      if (by === 0) v -= 0.2; else if (by === 1) v += 0.06;                       // pour line, and its lit lip
-      if (!o.plain && (x === 0 || x === size / 2)) v -= 0.14;                      // panel joints
-      h[i] = v;
+    const bands = o.bands || 4, tone = []; for (let i = 0; i < bands; i++) tone.push((r() - 0.5) * 0.09);
+    // The 128 px tile has three pours on the exterior. Snap every mark
+    // to the same integer grid, including the final wrap to row zero.
+    const joint = b => Math.round(b * size / bands);
+    const tie = b => Math.round((b + .5) * size / bands);
+    for (let y = 0, band = 0; y < size; y++) {
+      if (y === joint(band + 1)) band++;
+      const by = y - joint(band);
+      for (let x = 0; x < size; x++) {
+        const i = y * size + x;
+        let v = 0.5 + (base[i] - 0.5) * 0.75 + (blot[i] - 0.5) * 0.22 + (fine[i] - 0.5) * 0.1 + tone[band];
+        if (by === 0) v -= 0.2; else if (by === 1) v += 0.06;                       // pour line, and its lit lip
+        if (!o.plain && (x === 0 || x === size / 2)) v -= 0.14;                      // panel joints
+        h[i] = v;
+      }
     }
     const at = (x, y) => ((y + size * 4) % size) * size + ((x + size * 4) % size);
     if (!o.plain) for (let b = 0; b < bands; b++) for (let k = 0; k < 4; k++) {    // tie holes
-      const x = 16 + k * 32, y = b * bh + bh / 2;
+      const x = 16 + k * 32, y = tie(b);
       h[at(x, y)] -= 0.5; h[at(x + 1, y)] -= 0.5; h[at(x, y + 1)] -= 0.42; h[at(x + 1, y + 1)] -= 0.42; h[at(x, y + 2)] += 0.08; h[at(x + 1, y + 2)] += 0.08;
     }
     for (let k = 0; k < (o.streaks == null ? 16 : o.streaks); k++) {               // rain runs, starting at a seam
-      const x = Math.floor(r() * size), y0 = Math.floor(r() * bands) * bh + 1, len = 8 + r() * 46, w = 1 + Math.floor(r() * 3), dark = r() < 0.8;
+      const x = Math.floor(r() * size), y0 = joint(Math.floor(r() * bands)) + 1, len = 8 + r() * 46, w = 1 + Math.floor(r() * 3), dark = r() < 0.8;
       for (let d = 0; d < len; d++) for (let q = 0; q < w; q++) h[at(x + q, y0 + d)] += (dark ? -0.15 : 0.1) * (1 - d / len);
     }
     for (let k = 0; k < size * 2; k++) h[Math.floor(r() * h.length)] -= 0.18 * r();   // pores
     const c = ramp(h, size, RAMPS[o.ramp || "concrete"]), g = c.getContext("2d");
     if (!o.plain) for (let k = 0; k < 4; k++) {                                    // rust weeping from a few ties
-      const x = 16 + Math.floor(r() * 4) * 32, y = Math.floor(r() * bands) * bh + bh / 2 + 2, len = 6 + Math.floor(r() * 16);
+      const x = 16 + Math.floor(r() * 4) * 32, y = tie(Math.floor(r() * bands)) + 2, len = 6 + Math.floor(r() * 16);
       for (let d = 0; d < len; d++) { g.fillStyle = `rgba(112,54,26,${0.6 * (1 - d / len)})`; g.fillRect(x + (d > len / 2 && r() < 0.3 ? 1 : 0), (y + d) % size, 1, 1); }
     }
     if (o.shuttering) {
@@ -230,7 +238,7 @@
         }
       }
       for (let j=0;j<5;j++) {
-        const x=16+32*(r()*4|0), y=bh*(r()*bands|0)+bh/2;
+        const x=16+32*(r()*4|0), y=tie(r()*bands|0);
         for(let k=0;k<6;k++) {
           g.fillStyle="rgba(204,198,177,.17)";
           g.fillRect(x-2+k,y+3,1,2+(r()*22|0));

@@ -39,7 +39,9 @@ There are four runtime rooms. Exterior and Chapel share room 0. Descent and Serv
 
 **Room 0 · `js/rooms/church.js` and `js/foundry.js`**
 
-The ten-step approach crosses a barren snow court. The north chapel has a deep porch, a sloping slab, an offset ribbed bell wall and a low gallery. A spiral ramp wraps the western core. Receding terraces stand east. A bridge frames the southern opening. These buildings establish scale and sightlines. Their interiors are scenery.
+The ten-step approach crosses a barren snow court. The north chapel has a deep porch, a sloping slab and low wings. Each wing has two recessed bays and split piers carrying a projecting edge beam. Ribbed end walls rise to the courtyard rooflines. Keep the sky clear of wires. Staggered blocks recede into the mist behind the wings, leaving the sky open above the cross. Towers adapted from MOYAMOYA’s district enclose the court on three sides. The flanks have blind bases with no activity rooms. Behind spawn, concrete panels and bent reinforcing bars rise from a bank beginning at Z −36. The side walls stand at X ±23 with battered feet projecting 5.9 m. Preserve the original casting names for Blender compatibility.
+
+The principal wall ribs line up with piers beneath a continuous beam. Keep the gaps dark at ground level. COURT on the start screen and exterior menu previews mist, concrete light and shadow depth on the surrounding blocks. Reset restores 170% mist, 160% concrete light and 68% shadow depth. Other settings stay unchanged.
 
 Sparse gusts travel sideways along the step edges, with long still intervals. Keep them low enough to read the cross and the returning boot prints. Fog and reduced motion clear the ground drift. The snow blowing through the doorway has its own emitter.
 

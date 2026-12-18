@@ -312,3 +312,23 @@ body.split #frag { bottom: calc(var(--b) + clamp(145px, 34vmin, 178px)); }
   body.split #index { font-size: 15px; padding-inline: 5px; }
   #drive #steer { right: 8px; }
 }
+
+/* Live court preview leaves the scene visible behind a small instrument panel. */
+#sheet .tabs { flex-wrap: wrap; gap: 0 clamp(10px, 4vw, 22px); }
+body.tune-court #sheet { inset: 0; padding: 0; background: transparent; }
+body.tune-court :is(#boot,#hud,#start,#sheet-close,#chapter) { visibility: hidden; }
+.court-panel {
+  position: absolute; bottom: var(--b); right: max(12px, env(safe-area-inset-right));
+  width: min(334px, calc(100% - 24px)); padding: 6px 16px 10px;
+  max-height: calc(100% - var(--t) - var(--b)); overflow: auto;
+  background: rgba(9,14,21,.91); border: 1px solid #86939e88; font-size: 11px;
+}
+.court-panel label { display: grid; align-items: center; grid-template-columns: 110px 1fr 42px; gap: 5px; letter-spacing: .05em; }
+.court-panel input { width: 100%; min-width: 0; margin: 0; height: 39px; accent-color: #bfd3e6; }
+.court-panel span { text-align: right; }
+.court-bar, .court-views { display: flex; align-items: center; }
+.court-bar { border-bottom: 1px solid #8598a955; }
+.court-bar strong { margin-right: auto; font: 15px "Tiny5",var(--mono); }
+.court-panel button { padding: 0 9px; min-height: 39px; }
+.court-views button { flex: 1; border-top: 1px solid #8598a955; color: #b0bcc8; }
+.court-views [aria-pressed=true] { background: #c9daeb; color: #10151b; }
