@@ -198,43 +198,27 @@ BETH_ROOM(2, function (K) {
   const LOADS = [5, 8, 3, 9, 6], TARGET = 17, GMAX = 30;        // 17 = 8 + 9, or 5 + 3 + 9, or 8 + 3 + 6: never just the first two
   // ONE object: a steel cabinet on the right wall whose face IS the panel drawing (mains.draw, below), the same
   // trick as the chapel terminal. The five caps and breaker project from the painted slots.
-  const MZ = 32.4, MW = 0.92, MH = MW * 272 / 176, MY = F + 1.48;
-  // Share the backplate's enamel, fasteners and vent strip with the moving
-  // panel housing. Project each face locally so the small returns stay sharp.
-  const cabinet = K.mat("mainsEnamel", { spec: new C3(.24,.27,.32), pow: 28 });
-  cabinet.diffuseTexture = K.equipment;
-  const mParts = [];
-  function mBox(w, h, d, x, y, z) {
-    const q = K.box(null, w, h, d, x, y, z);
-    const p = q.getVerticesData("position"), n = q.getVerticesData("normal"), uv = [];
-    for (let i=0; i<p.length; i+=3) {
-      const end = Math.abs(n[i+2]) > .9, flat = Math.abs(n[i+1]) > .9;
-      const u = .5 + (end ? p[i]/w : p[i+2]/d);
-      const v = .5 - (flat ? p[i]/w : p[i+1]/h);
-      const [left,top,width,height] = flat ? [300,210,44,44] :
-        h < .15 ? [136,132,118,12] : end || d < .1 ? [24,6,11,132] : [18,0,86,144];
-      uv.push((left+.5+u*(width-1))/512, 1-(top+.5+v*(height-1))/256);
-    }
-    q.setVerticesData("uv", uv);
-    q.material = cabinet;
-    mParts.push(q);
-    return K.tap(q, "mains");
-  }
-  // Flush top and bottom returns between full-height side rails.
-  mBox(.30, MH, MW, 8.8, MY, MZ);
-  for (const sign of [-1,1]) {
-    mBox(.33, MH+.12, .06, 8.785, MY, MZ + sign*(MW+.06)/2);
-    mBox(.33, .06, MW, 8.785, MY + sign*(MH+.06)/2, MZ);
-  }
-  const faceC = TEX.canvas(176, 272), faceT = K.dyn(faceC), faceM = K.glow("mainsFace", C3.Black()); faceM.emissiveTexture = faceT;
-  const mFace = mesh.CreatePlane("mainsFace", { width: MW, height: MH }, scene); mFace.position.set(8.646, MY, MZ); mFace.rotation.y = Math.PI / 2; mFace.material = faceM; K.tap(mFace, "mains");
+  const MZ = 32.4, MW = 0.92, MY = F + 1.48;
+  // The chamfered pan carries the vents and fasteners. Run one uninterrupted
+  // enamel face across the housing, keeping the controls at their original pitch.
+  const unit = MW / 176, lip = 11;
+  const faceC = TEX.canvas(176 + 2*lip, 272 + 2*lip);
+  const width = faceC.width * unit, height = faceC.height * unit;
+  const mBox = (...args) => K.tap(K.box(null, ...args), "mains");
+  const housing = mBox(.30, height, width, 8.8, MY, MZ);
+  housing.material = K.glow("mainsEnamel", new C3(.065,.08,.10));
+  const faceT = K.dyn(faceC), faceM = K.glow("mainsFace", C3.Black());
+  faceM.emissiveTexture = faceT;
+  const mFace = mesh.CreatePlane("mainsFace", { width, height }, scene);
+  mFace.position.set(8.646, MY, MZ); mFace.rotation.y = Math.PI / 2;
+  mFace.material = faceM; K.tap(mFace, "mains");
   // THE BREAKER: one handle, the same in the room and in the close-up. It hinges on the face, in the MAIN well at
   // the bottom of the panel: two silver rods out of the face and a grip across their ends. Up = open; pulled, it
   // swings down through the front of the cabinet. If the power holds it stays down; if not it springs back up.
   // In the room it is real geometry (leverPivot); in the close-up mains.draw draws the same thing seen from the
   // front, from the same angle levA. The face drawn on the wall leaves it out (drawFace), so there is only one.
   const swRect = (i) => ({ x: 15 + i * 30, y: 112, w: 26, h: 66 });
-  const unit = MW/176, LEV = { hy:226, len:36*unit, rod:29*unit, up:.7, down:-.87 };
+  const LEV = { hy:226, len:36*unit, rod:29*unit, up:.7, down:-.87 };
   const rowY = row => MY + (136-row)*unit;
   const capRow = (i,on) => swRect(i).y + (on ? 11 : 32);
 
@@ -288,7 +272,24 @@ BETH_ROOM(2, function (K) {
     return { v, i, cap, on:false };
   });
   let faceDirty = true, faceAcc = 0;
-  function drawFace() { mains.draw(faceC.getContext("2d"), 0, true); faceT.update(); faceDirty = false; needleDrawn = needle; }
+  // Crop off the close-up bezel and bake the shadow under the upper vent once.
+  const enamel = TEX.canvas(faceC.width, faceC.height);
+  const coat = enamel.getContext("2d");
+  coat.translate(-16, -16);
+  PANEL.plate(coat, enamel.width + 32, enamel.height + 32);
+  coat.resetTransform();
+  const shade = coat.createLinearGradient(0, 0, 0, enamel.height);
+  shade.addColorStop(0, "rgba(0,0,0,.55)");
+  shade.addColorStop(.045, "rgba(103,113,124,.38)");
+  shade.addColorStop(1, "rgba(55,64,76,.32)");
+  coat.fillStyle = shade;
+  coat.fillRect(0, 0, enamel.width, enamel.height);
+  const faceInk = faceC.getContext("2d");
+  faceInk.translate(lip, lip);
+  function drawFace() {
+    mains.draw(faceInk, 0, true);
+    faceT.update(); faceDirty = false; needleDrawn = needle;
+  }
   let needle = 0, needleDrawn = -1;
   function drawDial(g, cx, cy, R0, s) {       // the gauge, at any size (s = pixel scale): silver ticks, one red mark, a pale needle
     const ang = (v) => Math.PI + (v / GMAX) * Math.PI, big = s >= 1.5;
@@ -488,9 +489,11 @@ BETH_ROOM(2, function (K) {
   const mains = {
     title: "MAINS", w: 176, h: 272,
     draw(g, t, onWall) {
-      PANEL.plate(g, 176, 272);
-      PANEL.label(g, "MAINS", 14, 15); PANEL.led(g, 155, 12, power, PANEL.green);
-      if (power) PANEL.label(g, "HALL", 108, 15, { color: "#cedfeb" });
+      if (onWall) g.drawImage(enamel, -lip, -lip);
+      else PANEL.plate(g, 176, 272);
+      const legend = onWall ? { size: 16, color: PANEL.steel } : undefined;
+      PANEL.label(g, "MAINS", 14, 15, legend); PANEL.led(g, 155, 12, power, PANEL.green);
+      if (power) PANEL.label(g, "HALL", 108, 15, { size: onWall ? 16 : 10, color: "#cedfeb" });
       PANEL.well(g, 14, 26, 148, 76); drawDial(g, 88, 94, 58, 1.6);
       switches.forEach((s, i) => {
         const r = swRect(i);
@@ -501,7 +504,7 @@ BETH_ROOM(2, function (K) {
         PANEL.glyphs(g, i + 1, r.x + 10, r.y + 56, 2, PANEL.dim);
       });
       // the breaker (see THE BREAKER): its well, the hinge, and, in the close-up only, the handle from the front
-      PANEL.label(g, "MAIN", 30, 190); PANEL.led(g, 141, 187, power, PANEL.green);
+      PANEL.label(g, "MAIN", 30, onWall ? 188 : 190, legend); PANEL.led(g, 141, 187, power, PANEL.green);
       PANEL.well(g, 30, 198, 116, 58);
       for (let j = 0; j < 7; j++) { g.fillStyle = "#1b222d"; g.fillRect(34, 202 + j * 8, 8, 3); g.fillRect(134, 202 + j * 8, 8, 3); }
       if (!onWall) {
@@ -567,7 +570,7 @@ BETH_ROOM(2, function (K) {
         concrete.twoSidedLighting = true;
         capitals.material = concrete;
       }
-      const meshes = [merged.rel, merged.relMass, merged.relPartition, capitals, ...candles.map((c) => c.c), ...mParts, shutter, ...treads, ...bodies].filter(Boolean);
+      const meshes = [merged.rel, merged.relMass, merged.relPartition, capitals, ...candles.map((c) => c.c), shutter, ...treads, ...bodies].filter(Boolean);
       h3 = K.hemi("h3", new C3(0.24, 0.3, 0.46), new C3(0.055, 0.075, 0.12), .97, meshes);
       wellL = new BABYLON.SpotLight("well", new V3(0, -39, 33), new V3(0, -1, 0.16), 1.08, 2, scene);
       wellL.intensity = wellPower; wellL.range = 30; wellL.diffuse = new C3(0.8, 0.88, 1); wellL.specular = new C3(0.8, 0.88, 1); wellL.includedOnlyMeshes = meshes;
