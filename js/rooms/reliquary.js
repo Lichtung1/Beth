@@ -524,7 +524,7 @@ BETH_ROOM(2, function (K) {
     key(k) { if (k >= "1" && k <= "5" && k.length === 1) return flip(+k - 1); if (k === "Enter" || k === " ") return pullMain(); return null; },
   };
   const crt = {
-    title: "", w: 150, h: 128,
+    title: "", w: 150, h: 128, finePixels: true,
     draw(g) {
       PANEL.plate(g, 150, 128);
       g.fillStyle = "#020304"; g.fillRect(8, 9, 134, 102); g.fillStyle = "#2b3546"; g.fillRect(8, 111, 134, 1);

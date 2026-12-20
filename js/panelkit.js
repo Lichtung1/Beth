@@ -5,8 +5,51 @@
   const plates = {};
   // 3 x 5 block glyphs: each row is a 3-bit number. Reads at any size and needs no font.
   const GLYPH = { 0: "75557", 1: "22222", 2: "71747", 3: "71717", 4: "55711", 5: "74717", 6: "74757", 7: "71111", 8: "75757", 9: "75717", C: "74447", "-": "00700", N: "75555", O: "75557", ".": "00002" };
+  // Close-ups bypass the scene shader. Cache the light falloff and ordered
+  // thresholds in panel pixels so they stay fixed when the player resizes.
+  let finish;
+  function panelFinish(w, h, type, fine) {
+    const light = new Float32Array(w * h), threshold = new Float32Array(w * h);
+    const bayer2 = (x, y) => [0, .5, .75, .25][(x & 1) + 2 * (y & 1)];
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+      const u = x / w - .4, v = y / h - .32;
+      const noise = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+      light[i] = 1 - .38 * (u*u + v*v) + .08 * (noise - Math.floor(noise) - .5);
+      // Keep the CRT phosphor pattern fine and group the other panels into 2×2 pixels.
+      const px = fine ? x : x >> 1, py = fine ? y : y >> 1;
+      const coarse = bayer2(px >> 1, py >> 1);
+      threshold[i] = (type === 3 ? coarse : type === 2 ? noise - Math.floor(noise) :
+        bayer2(px, py) + (type === 0 ? coarse * .25 : 0)) - .5;
+    }
+    const half = document.createElement("canvas");
+    half.width = w / 2; half.height = h / 2;
+    return { w, h, type, fine, light, threshold, half };
+  }
   const P = (window.PANEL = {
     ink: "#dfe8f6", dim: "#6f7a8c", steel: "#aeb9ca", green: "#6dffb0", greenDim: "#1b5a3c", red: "#ff4a2a",
+
+    finish(g, fine = false) {
+      const { enabled, colorBits, dither, ditherType } = PS1;
+      if (!enabled || colorBits >= 8) return;
+      const { width: w, height: h } = g.canvas;
+      if (!finish || finish.w !== w || finish.h !== h || finish.type !== ditherType || finish.fine !== fine)
+        finish = panelFinish(w, h, ditherType, fine);
+      // Mix in a coarser pixel grid while retaining thin meter and label strokes.
+      const { half } = finish;
+      half.getContext("2d").drawImage(g.canvas, 0, 0, half.width, half.height);
+      g.save();
+      g.globalAlpha = fine ? .55 : .72;
+      g.imageSmoothingEnabled = false;
+      g.drawImage(half, 0, 0, w, h);
+      g.restore();
+      const frame = g.getImageData(0, 0, w, h), pixels = frame.data;
+      const step = 255 / (2 ** colorBits - 1);
+      for (let i = 0, j = 0; i < pixels.length; i += 4, j++) {
+        const gain = finish.light[j] / step, bias = .5 + finish.threshold[j] * dither;
+        for (let c = i; c < i + 3; c++) pixels[c] = Math.floor(pixels[c] * gain + bias) * step;
+      }
+      g.putImageData(frame, 0, 0);
+    },
 
     // the plate: dark steel with a little grain, a bevel, a recessed line and four bolts. Drawn once per size.
     plate(g, w, h) {

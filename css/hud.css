@@ -123,6 +123,7 @@ body.stick-r #frag, body.stick-l #frag { bottom: calc(var(--b) + 230px); }
 
 /* puzzle panels: a pixel panel in front of you, the world blurred behind */
 #scene { transition: filter 0.35s; }
+body.panel-open #crt { z-index: 9; }
 body.panel-open #scene { filter: blur(3px) brightness(0.5) saturate(0.7); }
 body.panel-open #joy { visibility: hidden; }
 #panel { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; opacity: 0; transition: opacity 0.3s; }

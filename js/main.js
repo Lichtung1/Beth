@@ -456,7 +456,7 @@
   }
 
   // ---------------- puzzle panels ----------------
-  const panelEl = $("#panel"), pc = $("#panel-canvas"), pg = pc.getContext("2d");
+  const panelEl = $("#panel"), pc = $("#panel-canvas"), pg = pc.getContext("2d", { willReadFrequently: true });
   let panelScale = 1, panelAcc = 0;
   function openPanel(name) {
     const def = world.panels[name]; if (!def) return;
@@ -471,6 +471,7 @@
     // some rows of its pixel art and not others (letters lose or double a line)
     const dpr = devicePixelRatio || 1, fit = Math.min(innerWidth * 0.94 / panel.w, innerHeight * 0.66 / panel.h);
     panelScale = Math.max(1, Math.floor(fit * dpr)) / dpr;
+    pc.style.filter = PS1.enabled && panel.finePixels ? `blur(${panelScale * .33}px)` : "none";
     pc.style.width = panel.w * panelScale + "px"; pc.style.height = panel.h * panelScale + "px";
     const fr = pc.parentElement, snap = (v) => Math.round(v * dpr) / dpr;
     fr.style.left = snap((innerWidth - panel.w * panelScale) / 2) + "px";
@@ -485,6 +486,7 @@
   let flash = null;
   function drawPanel(t) {
     pg.imageSmoothingEnabled = false; panel.draw(pg, t);
+    PANEL.finish(pg, panel.finePixels);
     if (flash) {               // a small square ring where you touched, fading
       const k = (performance.now() - flash.t) / 260;
       if (k >= 1) flash = null;
