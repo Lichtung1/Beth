@@ -71,7 +71,7 @@
   if (params.has("reset")) {
     try { localStorage.removeItem("beth.been"); } catch {}
     try { sessionStorage.removeItem("beth.again"); } catch {}
-    // Consume once so future visits can still have B-SIDE return effects.
+    // Consume once so future visits can still have return effects.
     for (const key of ["reset", "open", "room", "node", "skip"]) params.delete(key);
     const clean = new URL(location.href);
     clean.search = params.toString();
@@ -98,7 +98,7 @@
   }
   applyCfg();
   const cfgRender = () => cfg.render;
-  // Only the reload requested by B-SIDE carries a one-use return ticket.
+  // Only the reload requested by RETURN carries a one-use return ticket.
   // Browsers expose both normal and cache-bypassing refreshes as "reload".
   let again = false; try { again = sessionStorage.getItem("beth.again") === "1"; sessionStorage.removeItem("beth.again"); } catch (e) {}
   const manualReload = !again && performance.getEntriesByType("navigation")[0]?.type === "reload";
@@ -153,7 +153,7 @@
     booted = true; $("#go").hidden = false;
     if (world.setNight) say(S.lines && S.lines.night, 4);
     B.done();
-    if (params.get("skip")) enter(false); else if (!again) openIntro();          // straight after the reset: just the title's enter
+    if (params.get("skip")) enter(false); else openIntro();
   }
   Promise.resolve().then(start).catch(window.BOOT.fail);
   function placeAt(i) {
@@ -659,7 +659,7 @@
       return;
     }
     if (b.hasAttribute("data-reset")) {
-      if (!window.confirm("Start over in the snow? This clears puzzle progress and B-SIDE return effects. Your settings will stay the same.")) return;
+      if (!window.confirm("Start over in the snow? This clears puzzle progress and return effects. Your settings will stay the same.")) return;
       const restart = new URL(location.href);
       restart.searchParams.set("reset", "1");
       location.replace(restart);
@@ -693,13 +693,10 @@
   function leaveIntro() { if (!sheet.classList.contains("intro")) return; sheet.classList.remove("intro", "on"); document.body.classList.remove("intro"); $("#start").hidden = true; setTimeout(() => (sheet.hidden = true), 400); }
   $("#start").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { SOUND.sfx("click"); enter(b.dataset.sound === "1"); } });
   $("#sheet-close").addEventListener("click", closeSheet);
-  // Into the red. The view floods red and breaks up, cuts to black, "B." stands alone for a moment, then the
-  // B-SIDE sheet opens on the black. Closing it puts you back at the door of the hall, looking down it at her.
+  // The final cut fades from B. to a single RETURN button.
   const secretEl = $("#secret"), floodEl = $("#flood"), bEl = $("#btitle");
   function openSecret() {
-    const s = S.secret; if (!s || cut) return;
-    $("#secret-title").textContent = s.title;
-    $("#secret-body").textContent = S.name + " · " + S.album.title;
+    if (cut) return;
     cut = { t: 0, stage: 0, noise: 0 }; closePanel(); letGo(); keys.clear(); joyUp(); gait.v = 0;
     SOUND.sfx("surge"); if (navigator.vibrate) navigator.vibrate([30, 40, 80]);
   }
@@ -707,13 +704,13 @@
     const c = cut; c.t += dt;
     if (c.stage === 0) { floodEl.style.opacity = Math.min(1, c.t / 0.9); c.noise = Math.min(1, c.t / 0.5); st.shake = 0.2; if (c.t > 1.15) { c.stage = 1; $("#fade").classList.add("on"); SOUND.sfx("static"); SOUND.fadeOut(1.6); } }      // v39: the sound goes with the picture, and stays gone
     else if (c.stage === 1) { c.noise = Math.max(0, c.noise - dt * 4); if (c.t > 1.75) { c.stage = 2; floodEl.style.opacity = 0; c.noise = 0; bEl.classList.add("on"); SOUND.sfx("low"); } }
-    else if (c.stage === 2 && c.t > 3.7) { c.stage = 3; bEl.classList.remove("on"); secretEl.classList.add("black"); secretEl.hidden = false; }
+    else if (c.stage === 2 && c.t > 3.7) { c.stage = 3; bEl.classList.remove("on"); secretEl.classList.add("black"); secretEl.hidden = false; $("#secret-close").focus({ preventScroll: true }); }
   }
   function closeSecret() {
     if (secretEl.hidden && !cut) return;
     secretEl.hidden = true; secretEl.classList.remove("black"); bEl.classList.remove("on"); floodEl.style.opacity = 0;
     // v39 THE RESET. Everything is put back as it was the first time: the page starts again from nothing (progress
-    // cleared), straight to the title. Later visits have prints in the court and a single answering rack.
+    // cleared), back to the album menu. Later visits have prints in the court and a single answering rack.
     if (cut) {
       cut = null;
       try { localStorage.setItem("beth.been", "1"); sessionStorage.setItem("beth.again", "1"); } catch (e) {}

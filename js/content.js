@@ -78,7 +78,6 @@
     // INDEX: a way round each puzzle (rim, stairwell, reliquary, hall). Using it leaves the room as if solved.
     skip: ["go down by the crypt door", "keep going down", "there's a generator in the next room", "walk to her, then into the red"],
 
-    secret: { title: "B-SIDE" },
     album,
     // who built the site: shown at the foot of ABOUT, and hidden in the world (the maker's plate under the big
     // screen in THE DESCENT: tap it once and the screen shows it, tap again and this credit opens)

@@ -18,7 +18,7 @@ the chapel, punch a code into a terminal on the altar and the floor opens. Then 
 screens that die behind you, into a shrine full of cables and candles, and finally a huge hall where she is waiting
 at the far end. Beth. Never named or explained, just the thing the church is built round.
 
-The album menu shows the Bedded cover and track list. Closing B-SIDE returns you to the snow.
+The album menu shows the Bedded cover and track list. After the ending, RETURN reopens the album menu.
 
 Hackers + brutalist architecture + sacrilege. Dark blue, silver and grey; green only for the screens and for her.
 Very little puzzle, mostly atmosphere. The feel to aim at is Half-Life 2: the place reacts to you being in it.
@@ -39,7 +39,7 @@ Double-click `index.html`. Everything is bundled and works offline. To put it on
   - OPTIONS: sound, the CRT overlay (scanlines and grain) on or off, split controls or a thumbstick on either side,
     picture AUTO / SHARP / FAST, outside SNOW / FOG (fog = nothing falling, thicker air, bare grey ground), her HOLOGRAM / STONE / WIREFRAME, dither pattern (FINE / COARSE / NOISE / FAT), dither amount (OFF to x4),
     colour depth (3 to 6 bit, or FULL). The defaults in `js/ps1.js` are `PS1.dither`, `ditherType`, `colorBits`.
-- Each fresh load starts with unsolved puzzles. Travel between rooms keeps progress during the current run. Settings persist. Manual refresh clears B-SIDE return effects. Closing B-SIDE returns you to the snow with footprints. Use **Menu → Rooms → Reset progress** or load `index.html?reset` once to clear puzzles and B-SIDE return effects while keeping your settings. `?open` unlocks every room.
+- Each fresh load starts with unsolved puzzles. Travel between rooms keeps progress during the current run. Settings persist. Manual refresh clears return effects. Choose RETURN and enter again to see footprints in the snow. Use **Menu → Rooms → Reset progress** or load `index.html?reset` once to clear puzzles and return effects while keeping your settings. `?open` unlocks every room.
 
 ## The four places
 1. **CHAPEL.** Snow, a concrete church on a podium. Inside, the hymn board rattles round to two numbers as you
@@ -48,7 +48,7 @@ Double-click `index.html`. Everything is bundled and works offline. To put it on
    dead monitors hang all through the dark. The lights go out behind you as you go down. No puzzle.
 3. **RELIQUARY.** Bring the mains needle to the red mark and pull the lever. The screens wake, the candles catch
    one by one, the shutter rises.
-4. **HALL.** Walk to her. The static builds, cuts, she wakes; the red opens; the cable head over her breaks loose and smashes her (a glowing green wireframe Virgin) into shards of light. Walk into the red: the B-SIDE.
+4. **HALL.** Walk to her. The static builds, cuts, she wakes; the red opens; the cable head over her breaks loose and smashes her (a glowing green wireframe Virgin) into shards of light. Walk into the red, then choose RETURN to reopen the menu.
 
 ## Things that happen because you are there (v17)
 - Outside: each pair of lamps comes on as you reach it and goes out behind you. Power lines as thick as a man

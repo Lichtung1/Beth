@@ -454,7 +454,7 @@ BETH_ROOM(1, function (K) {
     const pivot = new BABYLON.TransformNode("hungP", scene); pivot.position.set(x, CEIL, z);
     const body = srcBody.createInstance("hb"); body.parent = pivot; body.position.set(0, y - CEIL, 0); body.scaling.setAll(sc);
     body.rotation.set((HR() - 0.5) * 0.22, aim + Math.PI + (HR() - 0.5) * 0.3, (HR() - 0.5) * 0.18 + (n % 3 === 0 && outer ? 0.45 : 0));    // askew; now and then one hangs by a corner
-    // One live chapel feed replaces an inner set after B-SIDE.
+    // One live chapel feed replaces an inner set after RETURN.
     const returning = K.pewView && n===1 && q===2;
     const glass = returning ? srcGlass[0].clone("pewScreen") : srcGlass[alive ? band : 3].createInstance("hg");
     glass.parent = body; glass.position.set(0,0,0);

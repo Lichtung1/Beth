@@ -67,7 +67,7 @@ The narrow tunnel releases the player into a deep void. Lights die along the sta
 
 The exposed flight begins at tread 100. The camera leaves the screen at tread 132 and settles on the stairs by 146. The stairwell builds the treads and risers as one mesh. Thick sloping slabs carry the side flights out from the central spine. Continuous concrete caps start where the stair passes below the soffit and frame five openings per side on the upper run and three on each returning flight. Keep the shaft of light on the spine, screen reveal and sightlines into both bays clear. The legacy `mass` override would put stepped barriers back through these openings.
 
-After B-SIDE one inner CRT on the right shows the reversed pew. Its 96 × 72 camera sees five meshes including a sitter on a private layer. Limit refreshes to two per second on phones and three on desktop while the screen is visible and powered.
+After RETURN one inner CRT on the right shows the reversed pew. Its 96 × 72 camera sees five meshes including a sitter on a private layer. Limit refreshes to two per second on phones and three on desktop while the screen is visible and powered.
 
 The eight tread variants in `TEX.treads()` concentrate wear at the lip and leave damp corners by the walls. Keep broad concrete pours and tie holes without fine horizontal ridges. On the equipment atlas, retain the crown oil tracks, inspection marks, cable clamps and bottom strip of mineral deposits shared by the flooded plinths and pier feet.
 
@@ -85,7 +85,7 @@ Approach a row to see its two shutters open slightly out of step. Walk beyond it
 
 ### The answering rack
 
-After B-SIDE, the same saved flag that enables the boot prints also arms rack 07 and turns the second right pew towards the door. Walking forward off the final flight gives one soft relay click and a warm pulse through the shutters. The leaves part slightly and settle before the ordinary row stroke. The normal stroke takes priority if the player rushes ahead. Reduced motion retains the light and sound only. The moment can be missed. Backtracking never replays it in the same visit. Puzzle progress lasts for one run. Settings survive every load. Reopening and the automatic B-SIDE reload retain the return flag. Manual refresh clears it. Menu → Rooms → Reset progress also clears the return flag.
+After RETURN, the same saved flag that enables the boot prints also arms rack 07 and turns the second right pew towards the door. Walking forward off the final flight gives one soft relay click and a warm pulse through the shutters. The leaves part slightly and settle before the ordinary row stroke. The normal stroke takes priority if the player rushes ahead. Reduced motion retains the light and sound only. The moment can be missed. Backtracking never replays it in the same visit. Puzzle progress lasts for one run. Settings survive every load. Reopening and the reload after RETURN retain the return flag. Manual refresh clears it. Menu → Rooms → Reset progress also clears the return flag.
 
 ## Reliquary
 
@@ -107,7 +107,7 @@ The route stays lit on return, including the lamp across the lintel. Restore the
 
 **Room 3 · `js/rooms/hall.js`, `js/water.js` and `js/main.js`**
 
-The flooded nave narrows towards Beth under a cross of daylight. Passing screens wake. Halfway between the third and fourth pairs of pillars (Z = 90.5), the red blade lights run from Beth towards the entrance. All nine pairs reach full brightness within two seconds, before the first skip. Reduced motion fades them together. The water rings, ceiling change and red wash still wait for the threshold. Static builds, drops into silence and gives way to the awakening. Ease walking to 26% of Hall speed at the first swing. Each clamp knocks down one screen. The second impact releases the overhead mechanism, then the ring draws the player forward. The ending leads to B-SIDE and a reload into the snow. The Hall is the payoff, with no additional combination puzzle.
+The flooded nave narrows towards Beth under a cross of daylight. Passing screens wake. Halfway between the third and fourth pairs of pillars (Z = 90.5), the red blade lights run from Beth towards the entrance. All nine pairs reach full brightness within two seconds, before the first skip. Reduced motion fades them together. The water rings, ceiling change and red wash still wait for the threshold. Static builds, drops into silence and gives way to the awakening. Ease walking to 26% of Hall speed at the first swing. Each clamp knocks down one screen. The second impact releases the overhead mechanism, then the ring draws the player forward. RETURN reloads the album menu. Entering again starts in the snow. The Hall is the payoff, with no additional combination puzzle.
 
 As the player passes Z 66, the water briefly reflects the chapel cross. The existing water surface carries the reflection without another camera.
 
@@ -131,11 +131,11 @@ The loft settling, transformer winding and distant strain in the Hall each sound
 
 The rotor, Hall equipment, iPhone focus guard, shrine guidance, descent flights and material pass are implemented. The new foundry geometry lives in procedural defaults. The hand-edited Blender files remain untouched. A physical iPhone retest is still needed to identify the original zoom failure.
 
-1. Walk an uninterrupted loop through B-SIDE, reload and descend again. Record the mains, both shrine aisles, stair, server and return views. Capture frame times, hitches, draw calls and triangles with Debug at matching PSX settings before further art changes.
+1. Walk an uninterrupted loop through RETURN and descend again. Record the mains, both shrine aisles, stair, server and return views. Capture frame times, hitches, draw calls and triangles with Debug at matching PSX settings before further art changes.
 2. Walk down and back up each side flight on a phone. Inspect the tread edges at 200 pixels, the view through the parapets, and the path around each fallen CRT.
 3. Check fan resonance on phone speakers and the ground drift on the approach in portrait and landscape.
 4. Review the sitter’s pose and Beth’s veil, hands and wire alignment at 300 and 200 pixels. Keep the reveal and fracture timing.
-5. Compare rack 07 before and after a full B-SIDE loop. Verify a quick pass, backtracking and reduced motion. Preserve first-run behaviour, puzzle solutions and escape routes.
+5. Compare rack 07 before and after a full loop. Verify a quick pass, backtracking and reduced motion. Preserve first-run behaviour, puzzle solutions and escape routes.
 
 ## Release checklist
 

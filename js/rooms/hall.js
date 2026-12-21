@@ -1073,7 +1073,7 @@ BETH_ROOM(3, function (K) {
       // into the red: the secret shows by itself, once each time you walk up to it
       // THE THRESHOLD. Past where she stood, a curtain of red across the way. Step through it and you are taken: shot
       // on into the red, faster and faster, the hall stretching and shaking, the picture filling with static, and at the
-      // red, BOOM: a wall of static, a crash, and the B-SIDE (K.secret).
+      // red, BOOM: a wall of static, a crash, and RETURN (K.secret).
       fieldStep(dt, t, e);
       const inRing = ringStep(dt, t, e);
       if (broken && !shown) collapseStep(dt, t, e, !!zap);

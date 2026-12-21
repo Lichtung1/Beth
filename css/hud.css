@@ -54,10 +54,7 @@ a { color: inherit; }
 
 #secret { position: fixed; inset: 0; z-index: 12; display: grid; place-items: center; background: rgba(40,4,2,0.75); }
 #secret[hidden] { display: none; }
-#secret .box { width: min(340px, 86vw); text-align: center; }
-#secret h2 { font: 300 34px/1 var(--serif); letter-spacing: 0.4em; margin: 0 0 14px; }
-#secret p { font: italic 300 20px/1.4 var(--serif); margin: 0 0 22px; letter-spacing: 0.01em; }
-#secret button { display: block; margin: 0 auto; color: var(--dim); padding: 8px; }
+#secret button { color: var(--ink); font: 300 28px/1 var(--serif); letter-spacing: .24em; padding: 12px 24px 12px calc(24px + .24em); border: 1px solid rgba(233,236,240,.6); }
 
 #boot { position: fixed; inset: 0; z-index: 20; background: #0b0c0e; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px; transition: opacity 1.4s; }
 #boot.gone { opacity: 0; pointer-events: none; }
@@ -161,7 +158,7 @@ body.panel-open #reticle { visibility: hidden; }
 
 /* the signal: static over the view (main.js `signal`), under the vignette and the HUD */
 #noise { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 1; pointer-events: none; display: none; image-rendering: pixelated; image-rendering: crisp-edges; }
-/* walking into the red: the view floods, cuts to black, "B." alone, then the sheet on black */
+/* walking into the red: the view floods, cuts to black, "B." alone, then RETURN on black */
 #flood { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 50% 45%, #ff3a1c 0%, #c8140a 55%, #6a0603 100%); }
 #btitle { position: fixed; inset: 0; z-index: 16; display: grid; place-items: center; pointer-events: none; opacity: 0; transition: opacity 0.5s; font: clamp(120px, 42vw, 300px)/1 "Tiny5", monospace; color: #e9eef6; -webkit-font-smoothing: none; padding-bottom: 8vh; }
 #btitle.on { opacity: 1; }

@@ -33,7 +33,7 @@
     const K = { scene, S, opts, kit: opts.kit || null, R, mobile: !!opts.mobile, V3, C3, TS };
     K.night = new Date().getHours() < 4;
     K.say = (l, s) => opts.say && opts.say(l, s);
-    K.secret = () => opts.onSecret && opts.onSecret();      // the ending: show the B-SIDE sheet
+    K.secret = () => opts.onSecret && opts.onSecret();      // the ending: show RETURN
     // things a room asks of the screen and the sound (main.js reads them every frame): noise 0..1 = static over the
     // view, red 0..1 = the hall's air turning red, kick = seconds of hard glitch (once), hush = seconds of silence (once)
     K.warm = [];             // [material, mesh] pairs to compile behind the loading bar (main.js warmUp): looks a mesh only wears later

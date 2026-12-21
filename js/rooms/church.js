@@ -341,7 +341,7 @@ BETH_ROOM(0, function (K) {
 
   // THE LOOP. After the ending you stand outside again. The door is shut: two steel leaves. Your own prints lead
   // up the forecourt and the podium to it; none come back. Inside, the organ's note, far off. Come close and the
-  // leaves grind apart again (K.loop is called from main.js when the B-SIDE sheet closes).
+  // leaves grind apart again.
   const doorM = K.mat("cDoorLeaf", { tex: panels(515, { bands: 3, streaks: 24 }), color: new C3(.48, .51, .58), spec: new C3(0.55, 0.6, 0.72), pow: 50 });
   const doorLeaves = [-1, 1].map((s) => { const m = K.box(null, 1.2, 6, 0.22, s * 0.6, 3, 9.62); m.material = doorM; m.setEnabled(false); return m; });
   const prints = (function () {
