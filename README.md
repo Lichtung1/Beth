@@ -34,7 +34,7 @@ Double-click `index.html`. Everything is bundled and works offline. To put it on
 - **Drag** anywhere else to look round. **Tap** things.
 - **MENU** (bottom centre with split controls):
   - ALBUM displays the Bedded cover, track list, and durations.
-  - ABOUT introduces the game and its connection to the record, with site and model credits.
+  - ABOUT contains a note for the band and the site and model credits.
   - ROOMS: go back to any room you have reached, or go round a checkpoint
   - OPTIONS: sound, the CRT overlay (scanlines and grain) on or off, split controls or a thumbstick on either side,
     picture AUTO / SHARP / FAST, outside SNOW / FOG (fog = nothing falling, thicker air, bare grey ground), her HOLOGRAM / STONE / WIREFRAME, dither pattern (FINE / COARSE / NOISE / FAT), dither amount (OFF to x4),

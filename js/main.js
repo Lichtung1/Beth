@@ -542,11 +542,11 @@
   const chapEl = $("#chapter"), chapAt = []; let chapT = 0;
   function chapter(i) {
     const c = S.chapters && S.chapters[i], now = performance.now(); if (!c || !chapEl || now - (chapAt[i] || -1e9) < 60000) return;
-    const [title] = S.album.tracks[c - 1];
+    const [title, subtitle] = c;
     chapAt[i] = now;
     chapEl.querySelector(".t").textContent = title.toUpperCase();
     chapEl.style.setProperty("--title-size", (92 / (title.length * 0.68)) + "vw");
-    chapEl.querySelector(".s").textContent = S.album.title + " · Track " + String(c).padStart(2, "0");
+    chapEl.querySelector(".s").textContent = subtitle || "";
     chapEl.classList.add("on"); clearTimeout(chapT); chapT = setTimeout(() => chapEl.classList.remove("on"), 4600);
   }
 

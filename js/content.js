@@ -18,8 +18,6 @@
       ["839.8238", "01:33"],
     ],
   };
-  const signal = n => "SIGNAL " + album.tracks[n - 1][0];
-
   window.SITE = {
     name: "BETH",
 
@@ -27,13 +25,17 @@
     code: "1995",
 
     about: [
-      "Bedded is a thirteen-track album by Beth. This game is a companion to the record.",
-      "You arrive in the snow. Inside the chapel, a terminal waits for a hymn number. Somewhere below the floor, a television is still on.",
-      "Four songs give the rooms their chapter titles. The five tracks with numbers for names turn up as signals on the screens below.",
+      "Hey Beth, this space is yours. You could put a band bio here, share the story behind Bedded, or write a note to whoever finds their way into the chapel.",
+      "We can rename this tab or add more for shows, merch, videos, or anything else you’d like. Just send over whatever you want to include.",
     ],
 
-    // Track numbers in room order. The navigation labels stay geographical.
-    chapters: [1, 11, 4, 10],
+    // the big title across the screen when you come into each place, and the small line under it
+    chapters: [
+      ["CHAPEL", "the snow fell upon the just and the unjust"],
+      ["THE DESCENT", "and he descended into hell"],
+      ["RELIQUARY", "her flesh was kept from corruption"],
+      ["HALL", "and the Word was made wire"],
+    ],
 
     // one line when you arrive in each room (rim, stairwell, reliquary, hall, closer)
     rooms: ["", "", "", ""],
@@ -44,37 +46,37 @@
     writing: ["stay", "until", "the", "lights", "go", "out"],
 
     // what the big screen in THE DESCENT says, now and then, small, under the cross (one time in three)
-    crt: [3, 5, 7].map(signal),
+    crt: ["who calls me", "come forth", "the hour comes"],
 
     // RELIQUARY. With this many candles lit, the powered CRT shows the mark (an inverted cross). Not needed for anything.
     channel: 7,
 
     // Captions on the Hall screens.
-    videoLines: [9, 13].map(signal),      // under her film, on every screen in the HALL once she wakes
+    videoLines: ["I thirst", "it is finished", "behold thy king"],      // under her film, on every screen in the HALL once she wakes
 
     lines: {
-      dark: "the last light goes out",                                     // the foot of the descent, the last light gone
-      oneLeft: "one lamp still burns",                                 // every tube off, the lamp still on
-      reach: "the chain is out of reach",                          // trying the lamp's chain when it's out of reach
-      candles: "every candle is lit",                                    // every candle lit
-      power: "a door opens behind the shrine",
-      tooMuch: "overload",                                       // the breaker trips
-      notEnough: "not enough power",                                   // the CRT flickers and dies
+      dark: "my God, my God, why hast thou forsaken me?",                                     // the foot of the descent, the last light gone
+      oneLeft: "one lamp yet burns",                                 // every tube off, the lamp still on
+      reach: "thou canst not reach it",                          // trying the lamp's chain when it's out of reach
+      candles: "and there was light",                                    // every candle lit
+      power: "behold, an open door behind the shrine",
+      tooMuch: "the cup runs over",                                       // the breaker trips
+      notEnough: "the measure falls short",                                   // the CRT flickers and dies
       dead: "",                                                  // tapping the CRT before it has power
-      near: "she sees you",                                      // HALL: she wakes as you come near
-      opened: "the red opens",                                    // HALL: the red opens
-      last: "the cables give way",                                  // the drum falls
-      ring: "signal lost",                                    // HALL: drawn into the ring where she stood, as the static comes
-      grate: "the floor opens behind the altar",                      // the tower's lights line up
-      beth: ["a face in the static", "the picture holds", "a flicker", "only glass"],              // tapping her
-      night: "the night signal",                            // between midnight and 4am
+      near: "watch with me",                                      // HALL: she wakes as you come near
+      opened: "follow me",                                    // HALL: the red opens
+      last: "behold thy king",                                  // the drum falls
+      ring: "it is finished",                                    // HALL: drawn into the ring where she stood, as the static comes
+      grate: "behind the altar, the stone is rolled away",                      // the tower's lights line up
+      beth: ["mine hour is not yet come", "draw near", "abide in me", "I thirst"],              // tapping her
+      night: "at midnight there was a cry",                            // between midnight and 4am
     },
 
     // trying to go on before a room is solved (rim, stairwell, reliquary, hall)
-    locked: ["the way down is sealed", "", "the hall needs power", "find her first"],
+    locked: ["the tomb is sealed", "", "the lamps have no oil", "seek her first"],
 
     // INDEX: a way round each puzzle (rim, stairwell, reliquary, hall). Using it leaves the room as if solved.
-    skip: ["go down by the crypt door", "keep going down", "restore power to the hall", "walk to her, then into the red"],
+    skip: ["go down by the crypt door", "keep going down", "there's a generator in the next room", "walk to her, then into the red"],
 
     secret: { title: "B-SIDE" },
     album,
