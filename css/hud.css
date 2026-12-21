@@ -12,14 +12,14 @@ body { font: 10px/1.5 var(--mono); letter-spacing: 0.14em; -webkit-font-smoothin
 button { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 a { color: inherit; }
 /* the 3D view, full bleed, chunky pixels */
-#scene { position: fixed; inset: 0; width: 100vw; height: 100dvh; display: block; outline: none; touch-action: none; image-rendering: pixelated; image-rendering: crisp-edges; }
+#scene { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; display: block; outline: none; touch-action: none; image-rendering: pixelated; image-rendering: crisp-edges; }
 
 #hud { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1.6s ease 0.4s; text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
 #hud.on { opacity: 1; }
 #hud button { pointer-events: auto; }
 
-#node { position: absolute; top: var(--t); left: 16px; }
-#sound { position: absolute; top: calc(var(--t) - 8px); right: 8px; padding: 8px; color: var(--dim); }
+#node { position: absolute; top: var(--t); left: max(16px,env(safe-area-inset-left)); }
+#sound { position: absolute; top: calc(var(--t) - 8px); right: max(8px,env(safe-area-inset-right)); padding: 12px; min-height: 44px; color: var(--ink); }
 #sound.on { color: var(--ink); }
 #index { position: absolute; bottom: calc(var(--b) - 8px); right: 8px; padding: 10px; border: 0; }
 #index::before { content: ""; display: inline-block; width: 7px; height: 5px; margin-right: 7px; border-top: 1px solid currentColor; border-bottom: 1px solid currentColor; background: linear-gradient(currentColor, currentColor) 0 50% / 100% 1px no-repeat; vertical-align: 1px; }
@@ -41,27 +41,22 @@ a { color: inherit; }
 @keyframes mark { 0% { opacity: 0; transform: scale(1.8); } 15% { opacity: 1; transform: scale(1); } 70% { opacity: 1; } 100% { opacity: 0; } }
 
 /* index sheet */
-#sheet { position: fixed; inset: 0; z-index: 10; background: rgba(12,13,15,0.92); padding: calc(var(--t) + 40px) 26px calc(var(--b) + 20px); overflow: auto; opacity: 0; transition: opacity 0.4s; }
+#sheet { position: fixed; inset: 0; z-index: 10; background: rgba(12,13,15,0.92); padding: calc(var(--t) + 18px) max(22px,env(safe-area-inset-right)) calc(var(--b) + 20px) max(22px,env(safe-area-inset-left)); overflow: auto; overscroll-behavior: contain; opacity: 0; transition: opacity 0.4s; }
 #sheet.on { opacity: 1; }
 #sheet[hidden] { display: none; }
-#sheet-close { position: absolute; top: calc(var(--t) - 8px); right: 8px; padding: 8px; color: var(--dim); }
+#sheet-close { position: absolute; top: calc(var(--t) - 8px); right: max(8px,env(safe-area-inset-right)); padding: 12px; min-height: 44px; color: var(--ink); }
 #sheet .name { font: 300 34px/1 var(--serif); letter-spacing: 0.5em; margin-bottom: 22px; }
-#sheet .rel { display: block; font: italic 300 26px/1.3 var(--serif); text-decoration: none; margin-bottom: 26px; letter-spacing: 0.02em; }
-#sheet .rel small { font: 10px var(--mono); color: var(--dim); font-style: normal; letter-spacing: 0.14em; }
 #sheet h2 { font: 10px var(--mono); color: var(--dim); margin: 22px 0 6px; font-weight: 400; text-transform: uppercase; letter-spacing: 0.2em; }
 #sheet ul { list-style: none; margin: 0; padding: 0; font-size: 11px; }
 #sheet li { padding: 11px 0; border-bottom: 1px solid rgba(233,236,240,0.14); display: flex; justify-content: space-between; gap: 12px; }
 #sheet li a { text-decoration: none; }
 #sheet li span { color: var(--dim); }
-#sheet .links { display: flex; flex-wrap: wrap; gap: 20px; margin-top: 28px; font-size: 12px; }
-#sheet .links a { text-decoration: none; border-bottom: 1px solid rgba(233,236,240,0.4); padding-bottom: 2px; }
 
 #secret { position: fixed; inset: 0; z-index: 12; display: grid; place-items: center; background: rgba(40,4,2,0.75); }
 #secret[hidden] { display: none; }
 #secret .box { width: min(340px, 86vw); text-align: center; }
 #secret h2 { font: 300 34px/1 var(--serif); letter-spacing: 0.4em; margin: 0 0 14px; }
 #secret p { font: italic 300 20px/1.4 var(--serif); margin: 0 0 22px; letter-spacing: 0.01em; }
-#secret a { display: inline-block; border-bottom: 1px solid #fff; text-decoration: none; margin-bottom: 26px; }
 #secret button { display: block; margin: 0 auto; color: var(--dim); padding: 8px; }
 
 #boot { position: fixed; inset: 0; z-index: 20; background: #0b0c0e; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px; transition: opacity 1.4s; }
@@ -75,7 +70,7 @@ a { color: inherit; }
 #boot .load i { display: block; height: 100%; width: 0; background: var(--ink); transition: width 0.25s linear; }
 #boot .load span { font: 10px "Tiny5", var(--mono); letter-spacing: 0.2em; color: var(--dim); text-transform: uppercase; }
 #boot .load.done { opacity: 0; height: 0; margin: -15px 0; pointer-events: none; }
-#boot .go button { font-size: 12px; padding: 10px 18px; }
+#boot .go button { min-height: 44px; font-size: 12px; padding: 10px 18px; }
 #boot .go .quiet { color: var(--dim); font-size: 10px; }
 #nogl { position: fixed; inset: 0; display: grid; place-items: center; }
 #nogl[hidden] { display: none; }
@@ -126,12 +121,12 @@ body.stick-r #frag, body.stick-l #frag { bottom: calc(var(--b) + 230px); }
 body.panel-open #crt { z-index: 9; }
 body.panel-open #scene { filter: blur(3px) brightness(0.5) saturate(0.7); }
 body.panel-open #joy { visibility: hidden; }
-#panel { position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; opacity: 0; transition: opacity 0.3s; }
+#panel { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); position: fixed; inset: 0; z-index: 8; display: grid; place-items: center; opacity: 0; transition: opacity 0.3s; }
 #panel.on { opacity: 1; }
 #panel[hidden] { display: none; }
 #panel .frame { position: absolute; }      /* placed by fitPanel() in main.js, on whole device pixels */
 #panel .bar { display: flex; justify-content: space-between; align-items: center; font: 10px "Tiny5", var(--mono); letter-spacing: 0.2em; color: var(--dim); padding: 0 2px 8px; }
-#panel-close { pointer-events: auto; padding: 6px; color: var(--ink); font: 10px "Tiny5", var(--mono); letter-spacing: 0.2em; }
+#panel-close { pointer-events: auto; min-height: 44px; padding: 8px; color: var(--ink); font: 10px "Tiny5", var(--mono); letter-spacing: 0.2em; }
 #panel-canvas { display: block; image-rendering: pixelated; image-rendering: crisp-edges; touch-action: none; box-shadow: 0 0 0 1px rgba(233,236,240,0.15), 0 20px 60px rgba(0,0,0,0.6); }
 
 #fade { position: fixed; inset: 0; z-index: 15; background: #0b0c0e; opacity: 0; pointer-events: none; transition: opacity 0.5s; }
@@ -161,11 +156,11 @@ body.panel-open #reticle { visibility: hidden; }
 /* chapter title: big blocky capitals across the view when you come into a new place, a small line under */
 #chapter { position: absolute; left: 0; right: 0; top: 9%; text-align: center; pointer-events: none; opacity: 0; transition: opacity 1.4s; }
 #chapter.on { opacity: 1; }
-#chapter .t { font: clamp(54px, 17vw, 190px)/0.9 "Tiny5", monospace; letter-spacing: 0.04em; color: #e9eef6; -webkit-font-smoothing: none; text-shadow: 0 0 24px rgba(10,14,24,0.55); white-space: nowrap; }
+#chapter .t { font: min(190px, 26vh, var(--title-size, 17vw))/0.9 "Tiny5", monospace; letter-spacing: 0.04em; color: #e9eef6; -webkit-font-smoothing: none; text-shadow: 0 0 24px rgba(10,14,24,0.55); white-space: nowrap; }
 #chapter .s { margin-top: 0.5em; font: clamp(18px, 4.6vw, 30px)/1.2 "Jacquarda Bastarda 9", serif; color: #e9eef6; -webkit-font-smoothing: none; text-shadow: 0 0 10px rgba(0,0,0,0.7); }
 
 /* the signal: static over the view (main.js `signal`), under the vignette and the HUD */
-#noise { position: fixed; inset: 0; width: 100vw; height: 100dvh; z-index: 1; pointer-events: none; display: none; image-rendering: pixelated; image-rendering: crisp-edges; }
+#noise { position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; z-index: 1; pointer-events: none; display: none; image-rendering: pixelated; image-rendering: crisp-edges; }
 /* walking into the red: the view floods, cuts to black, "B." alone, then the sheet on black */
 #flood { position: fixed; inset: 0; z-index: 3; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 50% 45%, #ff3a1c 0%, #c8140a 55%, #6a0603 100%); }
 #btitle { position: fixed; inset: 0; z-index: 16; display: grid; place-items: center; pointer-events: none; opacity: 0; transition: opacity 0.5s; font: clamp(120px, 42vw, 300px)/1 "Tiny5", monospace; color: #e9eef6; -webkit-font-smoothing: none; padding-bottom: 8vh; }
@@ -187,39 +182,46 @@ body.panel-open #reticle { visibility: hidden; }
 body.crt-off #crt { display: none; }
 @media (prefers-reduced-motion: reduce) { #crt, #crt i, #crt b { animation: none; } }
 
-/* the MENU's three leaves */
+/* MENU */
 #sheet .tabs { display: flex; gap: 22px; margin: 0 0 22px; border-bottom: 1px solid rgba(233,236,240,0.14); }
-#sheet .tabs button { padding: 10px 0 9px; color: var(--dim); font: 10px "Tiny5", var(--mono); letter-spacing: 0.2em; -webkit-font-smoothing: none; border-bottom: 1px solid transparent; margin-bottom: -1px; }
+#sheet .tabs button { padding: 10px 2px 9px; min-height: 44px; color: var(--dim); font: 13px "Tiny5", var(--mono); letter-spacing: 0.16em; -webkit-font-smoothing: none; border-bottom: 1px solid transparent; margin-bottom: -1px; }
 #sheet .tabs button.on { color: var(--ink); border-bottom-color: var(--ink); }
-#sheet .leaf { max-width: 520px; }
+#sheet-body { max-width: 900px; margin: auto; }
+#sheet .leaf:not(.album) { max-width: 520px; }
+.record { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 1fr); gap: clamp(28px, 5vw, 64px); align-items: start; }
+.cover { display: block; width: 100%; height: auto; }
+#sheet .liner h2, #sheet .tracklist h2 { font: italic 300 clamp(38px, 4.4vw, 56px)/1 var(--serif); text-transform: none; color: var(--ink); letter-spacing: .01em; margin: -.05em 0 .35em; }
+.tracklist ol { padding: 0; margin: 0; border-top: 1px solid #e9ecf038; }
+#sheet .tracklist li { display: grid; grid-template-columns: 2ch 1fr auto; padding: 6px 0; gap: 15px; align-items: baseline; font-size: 13px; letter-spacing: .02em; }
+#sheet .tracklist span { font-size: 11px; color: #a9adb5; }
+#sheet .tracklist .number { color: #89909a; }
+#sheet .liner { border-bottom: 1px solid #e9ecf038; padding-bottom: 10px; }
+@media (max-width: 680px) {
+  .record { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .cover { width: min(100%, 340px, 37vh); margin: auto; }
+  #sheet .name { margin-bottom: 10px; }
+  #sheet .tracklist li { gap: 9px; }
+}
+@media (pointer: coarse) {
+  #sheet .opts button, #sheet .rooms button, #sound, #secret-close { min-height: 44px; }
+  #sheet .rooms button { text-align: left; }
+  #sheet .rooms li { padding-block: 3px; align-items: center; }
+}
 #sheet .about p { font: 300 19px/1.45 var(--serif); letter-spacing: 0.01em; margin: 0 0 12px; }
 #sheet .credit { margin: 30px 0 0; color: var(--dim); font-size: 9px; }
 #sheet li span a { border-bottom: 1px solid rgba(233,236,240,0.3); }
 #sheet ul.opts li { align-items: center; padding: 5px 0; }
 #sheet ul.opts button { padding: 9px 0; text-transform: uppercase; }
-#sheet ul.opts button.val { font: 10px "Tiny5", var(--mono); letter-spacing: 0.2em; -webkit-font-smoothing: none; padding: 8px 10px 7px; box-shadow: 0 0 0 1px rgba(233,236,240,0.35); min-width: 64px; text-align: center; }
+#sheet ul.opts button.val { font: 13px "Tiny5", var(--mono); letter-spacing: 0.16em; -webkit-font-smoothing: none; padding: 8px 10px 7px; box-shadow: 0 0 0 1px rgba(233,236,240,0.35); min-width: 64px; text-align: center; }
 #sheet h2:first-child { margin-top: 0; }
 
-/* the pointer to the menu: next to MENU, on whichever side it is, until the menu has been opened once (main.js) */
-#menuhint { position: absolute; bottom: calc(var(--b) - 3px); right: 82px; pointer-events: none; opacity: 0; transition: opacity 0.8s;
-  font: 10px "Tiny5", var(--mono); letter-spacing: 0.2em; color: var(--ink); white-space: nowrap;
-  background: rgba(10,12,16,0.72); border: 1px solid rgba(233,236,240,0.18); padding: 6px 8px 5px; }
-#menuhint b { font-weight: normal; display: inline-block; animation: menuNudge 1.6s ease-in-out infinite; }
-#menuhint b::after { content: " \2192"; }
-body.stick-r #menuhint { right: auto; left: 82px; }
-body.stick-r #menuhint b::after { content: ""; }
-body.stick-r #menuhint b::before { content: "\2190 "; }
-#menuhint.on { opacity: 1; }
-@keyframes menuNudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(4px); } }
-body.stick-r #menuhint b { animation-name: menuNudgeL; }
-@keyframes menuNudgeL { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-4px); } }
-body.panel-open #menuhint { visibility: hidden; }
 /* ?fps: frames a second, where you are, the render height. For finding the slow places on a phone. */
 #fps { position: fixed; top: calc(var(--t) + 26px); left: 8px; z-index: 30; font: 10px "Tiny5", var(--mono); letter-spacing: 0.1em; color: #6dffb0; background: rgba(0,0,0,0.5); padding: 3px 5px; pointer-events: none; }
 
-/* the maker's credit (BAND menu), lit when the easter egg opens it */
-#sheet .credit.maker { margin-top: 10px; }
+/* the maker's credit (ABOUT menu), lit when the easter egg opens it */
+#sheet .credit.maker { margin-top: 14px; line-height: 2; font-size: 11px; }
 #sheet .credit.maker a { color: inherit; }
+#sheet .credit.maker a:last-child { display: inline-block; }
 #sheet .credit.maker.lit { color: #c9d6f2; text-shadow: 0 0 8px rgba(160,190,255,0.8); transition: color 0.4s, text-shadow 0.4s; }
 /* DEBUG (OPTIONS > Debug, or ?debug) */
 #dbg { position: fixed; top: calc(var(--t) + 26px); left: 6px; z-index: 40; max-width: calc(100vw - 12px); font: 9px/1.35 var(--mono); color: #6dffb0; background: rgba(0,0,0,0.62); padding: 4px 5px; }
@@ -234,7 +236,6 @@ body.panel-open #menuhint { visibility: hidden; }
 /* v37: the labels for the controls, bigger (they were 10 px) */
 #hint { font-size: 15px; padding: 8px 11px 7px; }
 #hint span { margin-top: 7px; font-size: 12px; }
-#menuhint { font-size: 13px; padding: 8px 10px 7px; }
 #index { font-size: 13px; }
 #sound { font-size: 11px; }
 /* v37: under the ring when it is on something you can work: TAP TO INTERACT (phone) / CLICK · OR PRESS E (keyboard) */
@@ -243,43 +244,45 @@ body.panel-open #menuhint { visibility: hidden; }
   opacity: 0; transition: opacity 0.25s; }
 #act.on { opacity: 0.9; }
 body.panel-open #act { visibility: hidden; }
-/* v37 THE START: the menu open over the title, ENTER beside it */
-#sheet.intro { z-index: 25; padding-bottom: calc(var(--b) + 110px); }
-#start { position: fixed; z-index: 26; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; align-items: center; gap: 10px;
-  padding: 18px 16px calc(var(--b) + 10px); background: linear-gradient(rgba(12,13,15,0), rgba(12,13,15,0.96) 30%); }
+/* Keep the entry buttons outside the scrollable album area. */
+#sheet.intro { z-index: 25; background: #0b0c0e; bottom: calc(var(--b) + 112px); padding-bottom: 20px; }
+#start { position: fixed; z-index: 26; inset: auto 0 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  background: #0b0c0e; border-top: 1px solid #e9ecf024; height: calc(var(--b) + 112px); padding: 10px 16px var(--b); }
 #start[hidden] { display: none; }
-#start button { font: 300 26px/1 var(--serif); letter-spacing: 0.45em; text-indent: 0.45em; padding: 12px 34px; border: 1px solid rgba(233,236,240,0.6); animation: breathe 2.6s ease-in-out infinite; }
-#start button.quiet { font: 10px var(--mono); letter-spacing: 0.16em; text-indent: 0; padding: 6px 10px; border: 0; color: var(--dim); animation: none; }
-@media (min-width: 820px) {
-  #sheet.intro { padding-right: 300px; padding-bottom: calc(var(--b) + 20px); }
-  #start { left: auto; right: 0; top: 0; width: 290px; justify-content: center; background: linear-gradient(90deg, rgba(12,13,15,0), rgba(12,13,15,0.96) 22%); }
+#start button { font: 300 25px/1 var(--serif); letter-spacing: .4em; text-indent: .4em; padding: 11px 30px; border: 1px solid #e9ecf099; min-height: 44px; }
+#start button.quiet { font: 11px var(--mono); letter-spacing: .11em; text-indent: 0; padding: 6px; border: 0; color: #b8bdc6; }
+@media (min-width: 600px) {
+  #start { flex-direction: row; gap: 42px; height: calc(var(--b) + 78px); }
+  #sheet.intro { bottom: calc(var(--b) + 78px); }
 }
-#sheet.intro { background: rgba(11,12,14,0.97); }
+@media (max-height: 500px) and (orientation: landscape) {
+  #sheet { padding-top: var(--t); }
+  #sheet .name { font-size: 26px; margin-bottom: 0; }
+  #sheet .tabs { margin-bottom: 12px; }
+  #sheet .tracklist li { font-size: 12px; padding: 5px 0; }
+  .record { grid-template-columns: min(36vw, 52vh, calc(100dvh - 190px)) 1fr; gap: 24px; }
+  .cover { width: 100%; position: sticky; top: var(--t); }
+  #start { flex-direction: row; gap: 24px; height: calc(var(--b) + 60px); }
+  #start button:not(.quiet) { font-size: 19px; padding: 6px 18px; }
+  #sheet.intro { bottom: calc(var(--b) + 60px); }
+}
 body.intro #boot .go, body.intro #boot .name { visibility: hidden; }
 /* v38: MENU much bigger (it was 10 px, then 13): easy to find and hit with a thumb */
 #index { font: 300 34px/1 var(--serif); letter-spacing: 0.24em; padding: 12px 14px; bottom: calc(var(--b) - 10px); text-shadow: 0 1px 3px rgba(0,0,0,0.8), 0 0 10px rgba(0,0,0,0.5); }
 #index::before { width: 22px; height: 15px; margin-right: 12px; border-top-width: 2px; border-bottom-width: 2px; background: linear-gradient(currentColor, currentColor) 0 50% / 100% 2px no-repeat; vertical-align: 2px; }
-#menuhint { right: 190px; bottom: calc(var(--b) + 6px); }
-body.stick-r #menuhint { right: auto; left: 190px; }
 
-/* v40: ENTER pulses: it swells and glows, the border breathing with it */
+/* Keep the hit area stationary while the border pulses. */
 #start button:not(.quiet), #boot .go button:not(.quiet) { animation: enterPulse 1.5s ease-in-out infinite; }
 @keyframes enterPulse {
-  0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(233,236,240,0); border-color: rgba(233,236,240,0.55); text-shadow: 0 0 0 rgba(233,236,240,0); }
-  50% { transform: scale(1.08); box-shadow: 0 0 22px 4px rgba(200,220,255,0.35), inset 0 0 12px rgba(200,220,255,0.2); border-color: rgba(233,236,240,1); text-shadow: 0 0 12px rgba(220,235,255,0.9); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(233,236,240,0); border-color: rgba(233,236,240,0.55); text-shadow: 0 0 0 rgba(233,236,240,0); }
+  50% { box-shadow: 0 0 22px 4px rgba(200,220,255,0.35), inset 0 0 12px rgba(200,220,255,0.2); border-color: rgba(233,236,240,1); text-shadow: 0 0 12px rgba(220,235,255,0.9); }
 }
 #boot .go button:not(.quiet) { border: 1px solid rgba(233,236,240,0.6); }
-#menuhint { display: none !important; }
 
-/* v42: the start menu's ENTER is a bar of its own under the menu, not laid over the end of it */
-#sheet.intro { bottom: calc(var(--b) + 112px); padding-bottom: 20px; }
-#start { background: rgb(11,12,14); border-top: 1px solid rgba(233,236,240,0.14); height: calc(var(--b) + 112px); justify-content: center; padding: 10px 16px var(--b); }
-@media (min-width: 820px) {
-  #sheet.intro { bottom: 0; padding-bottom: calc(var(--b) + 20px); right: 290px; padding-right: 26px; }
-  #start { height: auto; border-top: 0; border-left: 1px solid rgba(233,236,240,0.14); background: rgb(11,12,14); }
+@media (prefers-reduced-motion: reduce) {
+  #start button:not(.quiet), #boot .go button:not(.quiet), #secret.black { animation: none; }
+  #panel .frame { transition: none; transform: none; }
 }
-
-/* Independent thumb controls. Keep the glass between the pads free for looking. */
 #drive, body.split #joy, body.panel-open #drive { display: none; }
 body.split:not(.panel-open) #drive { display: block; }
 #drive > div {
@@ -322,6 +325,10 @@ body.split #frag { bottom: calc(var(--b) + clamp(145px, 34vmin, 178px)); }
 
 /* Live court preview leaves the scene visible behind a small instrument panel. */
 #sheet .tabs { flex-wrap: wrap; gap: 0 clamp(10px, 4vw, 22px); }
+@media (max-width: 400px) {
+  #sheet .tabs { gap: 0 6px; justify-content: space-between; }
+  #sheet .tabs button { letter-spacing: .08em; }
+}
 body.tune-court #sheet { inset: 0; padding: 0; background: transparent; }
 body.tune-court :is(#boot,#hud,#start,#sheet-close,#chapter) { visibility: hidden; }
 .court-panel {

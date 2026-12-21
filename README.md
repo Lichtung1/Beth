@@ -18,8 +18,7 @@ the chapel, punch a code into a terminal on the altar and the floor opens. Then 
 screens that die behind you, into a shrine full of cables and candles, and finally a huge hall where she is waiting
 at the far end. Beth. Never named or explained, just the thing the church is built round.
 
-A menu you can pull up at any time has the band info, releases and links: the things you actually want people to
-see. At the end there is secret content (the B-SIDE).
+The album menu shows the Bedded cover and track list. Closing B-SIDE returns you to the snow.
 
 Hackers + brutalist architecture + sacrilege. Dark blue, silver and grey; green only for the screens and for her.
 Very little puzzle, mostly atmosphere. The feel to aim at is Half-Life 2: the place reacts to you being in it.
@@ -34,7 +33,8 @@ Double-click `index.html`. Everything is bundled and works offline. To put it on
 - **Keyboard** uses W A S D or the arrows.
 - **Drag** anywhere else to look round. **Tap** things.
 - **MENU** (bottom centre with split controls):
-  - BAND: about, the record, shows, releases, contact, links
+  - ALBUM displays the Bedded cover, track list, and durations.
+  - ABOUT introduces the game and its connection to the record, with site and model credits.
   - ROOMS: go back to any room you have reached, or go round a checkpoint
   - OPTIONS: sound, the CRT overlay (scanlines and grain) on or off, split controls or a thumbstick on either side,
     picture AUTO / SHARP / FAST, outside SNOW / FOG (fog = nothing falling, thicker air, bare grey ground), her HOLOGRAM / STONE / WIREFRAME, dither pattern (FINE / COARSE / NOISE / FAT), dither amount (OFF to x4),
@@ -78,9 +78,9 @@ Only two are used: the candle and the RAM stick. `tools/build_props.py <folder o
 `index.html?props` lays them out in the snow by the start. **Credits are required**: see `CREDITS.md`.
 
 ## Changing the words and links
-Everything written is in **`js/content.js`**, with a comment on each block: the band text (`about`), `shows`,
-`releases`, `links`, `release`, the chapter titles, her lines, the hymn code (`code`), the big screen's lines (`crt`),
-and the B-SIDE (`secret`). Most of it is still placeholder text. A block left empty disappears from the menu.
+The album title, track list, durations, chapter titles, puzzle text and credits are in `js/content.js`.
+Ship `cover.png` and `CREDITS.md` alongside `index.html`. The review build uses the game soundscape only.
+Use `?debug` to access the courtyard controls and performance tools.
 For her film, put a video in a `media` folder and set `video: "media/beth.mp4"` (plays only when hosted).
 
 ## Files

@@ -5,7 +5,7 @@
    NO PUZZLE. Walk toward her. Dead screens on tall plinths stand close either side of the way, an avenue, and
    wake green as you pass. The blades light red beyond the third bay. A SIGNAL builds as you walk: static over the whole view and in the sound (K.fx.noise),
    light at the door, heavy near her. At WAKE m it cuts dead: silence, one beat of black, then her screen plays
-   (SITE.video when hosted, a placeholder film otherwise) and every screen in the room takes up her film, in a
+   (SITE.video when hosted, the breathing cross otherwise) and every screen in the room takes up her film, in a
    wave from her back to the door. Closer still (OPEN m) the red line opens: the ceiling cross dims,
    rings go out over the water, the air turns
    faintly red (K.fx.red). Walk into the red, or tap it: the ending (K.secret). She turns to watch you. */
@@ -886,7 +886,7 @@ BETH_ROOM(3, function (K) {
       videoTex.video.addEventListener("error", () => { videoTex = null; filmM.emissiveTexture = screenT; });
     } catch (e) { videoTex = null; }
   }
-  function drawFilm(g, s) {        // the placeholder film: the mark, still, a pale inverted cross breathing light in the dark
+  function drawFilm(g, s) {        // the mark, still, a pale inverted cross breathing light in the dark
     g.fillStyle = "#07080a"; g.fillRect(0, 0, 128, 96);
     const fade = Math.min(1, s / 3) * Math.max(0, Math.min(1, 15.5 - s));
     if (fade > 0) {

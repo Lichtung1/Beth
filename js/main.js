@@ -6,6 +6,7 @@
   const $ = (q) => document.querySelector(q);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const params = new URLSearchParams(location.search);
+  const toolsVisible = params.has("debug");
   const mobile = matchMedia("(pointer: coarse)").matches || Math.min(innerWidth, innerHeight) < 600;
   const canvas = $("#scene");
   const iphone = /iPhone/i.test(navigator.userAgent) || navigator.platform === "iPhone";
@@ -477,13 +478,16 @@
   function fitPanel() {
     // whole device pixels per panel pixel, and the panel placed on a whole device pixel: anything else stretches
     // some rows of its pixel art and not others (letters lose or double a line)
-    const dpr = devicePixelRatio || 1, fit = Math.min(innerWidth * 0.94 / panel.w, innerHeight * 0.66 / panel.h);
+    const dpr = devicePixelRatio || 1, style = getComputedStyle(panelEl);
+    const top = parseFloat(style.paddingTop), free = innerHeight - top - parseFloat(style.paddingBottom);
+    const available = free - pc.previousElementSibling.offsetHeight - 8;
+    const fit = Math.min(innerWidth * .94 / panel.w, Math.min(available, innerHeight * (mobile ? .86 : .66)) / panel.h);
     panelScale = Math.max(1, Math.floor(fit * dpr)) / dpr;
     pc.style.filter = PS1.enabled && panel.finePixels ? `blur(${panelScale * .33}px)` : "none";
     pc.style.width = panel.w * panelScale + "px"; pc.style.height = panel.h * panelScale + "px";
     const fr = pc.parentElement, snap = (v) => Math.round(v * dpr) / dpr;
     fr.style.left = snap((innerWidth - panel.w * panelScale) / 2) + "px";
-    fr.style.top = snap((innerHeight - fr.offsetHeight) / 2 - innerHeight * 0.04) + "px";
+    fr.style.top = snap(top + Math.max(0, (free - fr.offsetHeight) / 2 - innerHeight * .04)) + "px";
   }
   function closePanel() {
     if (!panel) return;
@@ -533,18 +537,20 @@
     soundLabel();
     $("#boot").classList.add("gone"); setTimeout(() => $("#boot").remove(), 1600);
     hud.classList.add("on"); setTimeout(() => chapter(room), 900);
-    setTimeout(() => showHint(true), 5000);         // on entering, always: this is where the menu lives
   }
   // the chapter title, once a minute at most for the same place
   const chapEl = $("#chapter"), chapAt = []; let chapT = 0;
   function chapter(i) {
     const c = S.chapters && S.chapters[i], now = performance.now(); if (!c || !chapEl || now - (chapAt[i] || -1e9) < 60000) return;
-    chapAt[i] = now; chapEl.children[0].textContent = c[0]; chapEl.children[0].style.fontSize = Math.min(190, innerHeight * 0.26, innerWidth * 0.92 / (c[0].length * 0.68)) + "px"; chapEl.children[1].textContent = c[1] || "";
+    const [title] = S.album.tracks[c - 1];
+    chapAt[i] = now;
+    chapEl.querySelector(".t").textContent = title.toUpperCase();
+    chapEl.style.setProperty("--title-size", (92 / (title.length * 0.68)) + "vw");
+    chapEl.querySelector(".s").textContent = S.album.title + " · Track " + String(c).padStart(2, "0");
     chapEl.classList.add("on"); clearTimeout(chapT); chapT = setTimeout(() => chapEl.classList.remove("on"), 4600);
-    if (i > 0) setTimeout(() => showHint(), 5200);
   }
 
-  // the MENU: BAND (about, the record, shows, releases, links: all from content.js), ROOMS (with a way
+  // the MENU: ALBUM (cover and track list), ABOUT, ROOMS (with a way
   // round the checkpoints) and OPTIONS (sound, the CRT overlay, which side the stick is on, render height)
   let menuTab = "band";
   let courtView = 0;
@@ -583,7 +589,7 @@
     ["dither", "Dither", () => DITHERS[cfg.dither] || "FINE"],
     ["damt", "Dither amount", () => (cfg.damt ? "x" + cfg.damt : "OFF")],
     ["bits", "Colour depth", () => (cfg.bits >= 8 ? "FULL" : cfg.bits + " BIT")],
-    ["debug", "Debug", () => (dbg.on ? "ON" : "OFF")],
+    ...(toolsVisible ? [["debug", "Debug", () => (dbg.on ? "ON" : "OFF")]] : []),
   ];
   function setOpt(k) {
     if (k === "sound") { SOUND.setDrone(!SOUND.on); soundLabel(); }
@@ -607,30 +613,34 @@
       $("#sheet input").focus({preventScroll:true});
       return;
     }
-    const r = S.release, A = S.about || {};
-    const tabs = `<nav class="tabs">${[["band", "BAND"], ["rooms", "ROOMS"], ["options", "OPTIONS"], ...(room===0 && P.z<9.6 && !glide ? [["court","COURT"]] : [])].map(([k, l]) => `<button type="button" data-tab="${k}"${k === menuTab ? ' class="on"' : ""}>${l}</button>`).join("")}</nav>`;
+    const album = S.album;
+    const tabs = `<nav class="tabs">${[["band", "ALBUM"], ["about", "ABOUT"], ["rooms", "ROOMS"], ["options", "OPTIONS"], ...(toolsVisible && room===0 && P.z<9.6 && !glide ? [["court","COURT"]] : [])].map(([k, l]) => `<button type="button" data-tab="${k}"${k === menuTab ? ' class="on"' : ""}>${l}</button>`).join("")}</nav>`;
     const rooms = ROOMS.map((n, i) => {
       if (i <= solved) return `<li><button type="button" data-room="${i}">${esc(n.label)}</button><span>${i === room ? "here" : ""}</span></li>`;
       if (i === solved + 1) return `<li class="skip"><button type="button" data-skip="${i}">${esc((S.skip && S.skip[i - 1]) || "go round")}</button><span>${esc(n.label)}</span></li>`;
       return `<li class="far"><span>— — —</span></li>`;
     }).join("");
-    const link = (l) => (!l.url || l.url === "#" ? `<a class="tbc">${esc(l.label)}</a>` : `<a href="${esc(l.url)}"${/^(mailto:|#)/.test(l.url) ? "" : ' target="_blank" rel="noopener"'}>${esc(l.label)}</a>`);      // v41: a placeholder ("#") is not a link yet
     const band = `
-      ${r ? `<a class="rel" href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)} <small>${esc(r.note || "")}</small></a>` : ""}
-      ${A.text && A.text.length ? `<h2>About</h2><div class="about">${A.text.map((p) => `<p>${esc(p)}</p>`).join("")}</div>` : ""}
-      ${A.members && A.members.length ? `<ul>${A.members.map((m) => `<li>${esc(m.name)}<span>${esc(m.role)}</span></li>`).join("")}</ul>` : ""}
-      ${S.shows && S.shows.length ? `<h2>Shows</h2><ul>${S.shows.map((s) => `<li>${esc(s.date)} ${esc(s.place)}<span>${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.venue)}</a>` : esc(s.venue)}</span></li>`).join("")}</ul>` : ""}
-      ${S.releases && S.releases.length ? `<h2>Releases</h2><ul>${S.releases.map((t) => `<li><a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.title)}</a><span>${esc(t.format)} · ${esc(t.year)}</span></li>`).join("")}</ul>` : ""}
-      ${A.contact && A.contact.length ? `<h2>Contact</h2><ul>${A.contact.map((c) => `<li>${esc(c.label)}<span>${link({ label: c.value, url: c.url })}</span></li>`).join("")}</ul>` : ""}
-      <div class="links">${S.links.map(link).join("")}</div>
-      ${A.credit ? `<p class="credit">${esc(A.credit)}</p>` : ""}
-      ${S.maker ? `<p class="credit maker" id="maker">site by <a href="${esc(S.maker.site)}" target="_blank" rel="noopener">${esc(S.maker.name)}</a> · <a href="${esc(S.maker.ig)}" target="_blank" rel="noopener">${esc(S.maker.handle)}</a></p>` : ""}`;
+      <article class="record" aria-label="${esc(album.title)}">
+        <img class="cover" src="${esc(album.cover)}" width="452" height="452" alt="${esc(album.title)} album cover">
+        <div class="tracklist">
+          <h2>${esc(album.title)}</h2>
+          <ol>${album.tracks.map(([name, duration], i) => `
+            <li><span class="number">${String(i + 1).padStart(2, "0")}</span>${esc(name)}<span class="time">${esc(duration)}</span></li>`).join("")}</ol>
+        </div>
+      </article>`;
+    const about = `
+      <article class="about liner">
+        <h2>${esc(album.title)}</h2>
+        ${S.about.map(line => `<p>${esc(line)}</p>`).join("")}
+      </article>
+      ${S.maker ? `<p class="credit maker" id="maker">site by <a href="${esc(S.maker.site)}" target="_blank" rel="noopener">${esc(S.maker.name)}</a> · <a href="${esc(S.maker.ig)}" target="_blank" rel="noopener">${esc(S.maker.handle)}</a> · <a href="CREDITS.md" target="_blank" rel="noopener">Model credits</a></p>` : ""}`;
     const options = `
       <ul class="opts">${OPTS.map(([k, l, v]) => `<li><button type="button" data-opt="${k}">${esc(l)}</button><button type="button" data-opt="${k}" class="val">${v()}</button></li>`).join("")}</ul>
       <h2>How to move</h2>
-      <div class="about"><p>${cfg.stick === "split" ? "Left thumb walks. Right thumb turns. Slide towards the outer ends for speed. Drag the view to look around. Tap to interact." : mobile ? "Hold the stick to walk and turn. Drag anywhere else to look round. Tap things." : "W A S D or the arrow keys to walk and turn. Drag to look round. Click things."}</p></div>`;
+      <div class="about"><p>${cfg.stick === "split" ? "Left thumb walks. Right thumb turns. Touch either corner to bring its arrows back. Slide towards the outer ends for speed. Drag the view to look around. Tap to interact." : mobile ? "Hold the stick to walk and turn. Drag anywhere else to look round. Tap things." : "W A S D or the arrow keys to walk and turn. Drag to look round. Click things."}</p></div>`;
     $("#sheet-body").innerHTML = `<div class="name">${esc(S.name)}</div>${tabs}
-      <div class="leaf">${menuTab === "band" ? band : menuTab === "rooms" ? `<ul class="rooms">${rooms}<li><button type="button" data-reset>Reset progress</button></li></ul>` : options}</div>`;
+      <div class="leaf${menuTab === "band" ? " album" : ""}">${menuTab === "band" ? band : menuTab === "about" ? about : menuTab === "rooms" ? `<ul class="rooms">${rooms}<li><button type="button" data-reset>Reset progress</button></li></ul>` : options}</div>`;
   }
   $("#sheet-body").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
@@ -655,7 +665,7 @@
       location.replace(restart);
       return;
     }
-    if (b.dataset.tab) { courtView = 0; menuTab = b.dataset.tab; buildIndex(); SOUND.sfx("click"); return; }
+    if (b.dataset.tab) { courtView = 0; menuTab = b.dataset.tab; sheet.scrollTop = 0; buildIndex(); SOUND.sfx("click"); return; }
     if (b.dataset.opt) { setOpt(b.dataset.opt); SOUND.sfx("click"); return; }
     if (!entered && (b.dataset.room != null || b.dataset.skip != null)) enter(true);      // picking a room from the start menu goes in
     if (b.dataset.room != null) travel(+b.dataset.room);
@@ -671,19 +681,13 @@
     setTimeout(() => { placeAt(i); lastRoom = -1; f.classList.remove("on"); }, 500);
   }
   const sheet = $("#sheet");
-  // the pointer to MENU: shown a few seconds after you enter, until the menu has been opened once (remembered)
-  const menuHint = $("#menuhint"), hintSeen = () => { try { return localStorage.getItem("beth.menuSeen") === "1"; } catch (e) { return false; } };
-  let hintT = 0;
-  const showHint = (force) => { return;      // v40: gone (the start menu shows where the menu is)
-    if (!menuHint || (!force && hintSeen())) return; menuHint.classList.add("on"); clearTimeout(hintT); hintT = setTimeout(() => menuHint.classList.remove("on"), 16000); };   // and again with each new place (chapter)
-  $("#index").addEventListener("click", () => { if (menuHint) menuHint.classList.remove("on"); try { localStorage.setItem("beth.menuSeen", "1"); } catch (e) {} });
   function openCredit() {           // the easter egg's second tap: the menu, at the maker's credit, lit for a moment
-    menuTab = "band"; buildIndex(); sheet.hidden = false; requestAnimationFrame(() => sheet.classList.add("on"));
+    menuTab = "about"; buildIndex(); sheet.hidden = false; sheet.scrollTop = 0; requestAnimationFrame(() => sheet.classList.add("on"));
     const m = $("#maker"); if (m) { m.classList.add("lit"); setTimeout(() => m.scrollIntoView({ block: "center", behavior: "smooth" }), 120); setTimeout(() => m.classList.remove("lit"), 4000); }
   }
-  $("#index").addEventListener("click", () => { releaseInput(); menuTab = "band"; buildIndex(); sheet.hidden = false; requestAnimationFrame(() => sheet.classList.add("on")); SOUND.sfx("click"); });
+  $("#index").addEventListener("click", () => { releaseInput(); menuTab = "band"; buildIndex(); sheet.hidden = false; sheet.scrollTop = 0; requestAnimationFrame(() => sheet.classList.add("on")); SOUND.sfx("click"); });
   function closeSheet() { document.body.classList.remove("tune-court"); leaveIntro(); sheet.classList.remove("on"); setTimeout(() => (sheet.hidden = true), 400); }
-  // v37 THE START: when it has loaded the menu is open on BAND, over the title, with ENTER beside it (#start). ENTER
+  // On first entry show the album with the start buttons below it. ENTER
   // (or Enter on a keyboard, or picking a room) goes in; CLOSE leaves the title's own enter buttons.
   function openIntro() { menuTab = "band"; buildIndex(); sheet.classList.add("intro"); document.body.classList.add("intro"); $("#start").hidden = false; sheet.hidden = false; requestAnimationFrame(() => sheet.classList.add("on")); }
   function leaveIntro() { if (!sheet.classList.contains("intro")) return; sheet.classList.remove("intro", "on"); document.body.classList.remove("intro"); $("#start").hidden = true; setTimeout(() => (sheet.hidden = true), 400); }
@@ -694,8 +698,8 @@
   const secretEl = $("#secret"), floodEl = $("#flood"), bEl = $("#btitle");
   function openSecret() {
     const s = S.secret; if (!s || cut) return;
-    $("#secret-title").textContent = s.title; $("#secret-body").textContent = s.body;
-    const a = $("#secret-link"); a.textContent = s.link.label; a.href = s.link.url;
+    $("#secret-title").textContent = s.title;
+    $("#secret-body").textContent = S.name + " · " + S.album.title;
     cut = { t: 0, stage: 0, noise: 0 }; closePanel(); letGo(); keys.clear(); joyUp(); gait.v = 0;
     SOUND.sfx("surge"); if (navigator.vibrate) navigator.vibrate([30, 40, 80]);
   }
@@ -714,8 +718,7 @@
       cut = null;
       try { localStorage.setItem("beth.been", "1"); sessionStorage.setItem("beth.again", "1"); } catch (e) {}
       const u = new URL(location.href); ["room", "node", "open", "skip"].forEach((k) => u.searchParams.delete(k)); u.hash = "";
-      // v41: replace the address (dropping any "#", e.g. from a placeholder link in the menu, which turned
-      // location.replace into a jump within the page: nothing reset and the sound stayed gone), then really reload
+      // Clear the fragment before reloading to restart the game and audio.
       setTimeout(() => { try { history.replaceState(null, "", u.toString()); } catch (e) {} location.reload(); }, 300);
       setTimeout(() => { location.href = u.toString(); }, 4000);           // if a reload was somehow refused
     }
@@ -883,21 +886,24 @@
   let lastT = performance.now(), labAcc = 0;
   const seenRoom = {};
   const fpsEl = params.has("fps") ? $("#fps") : null; let fpsN = 0, fpsT = 0; if (fpsEl) fpsEl.hidden = false;
-  if (params.has("debug") || +opt.get("debug", 0)) dbg.set(true);
+  if (toolsVisible) dbg.set(true);
   function frame() {
     const now = performance.now(), dtRaw = (now - lastT) / 1000, dt = Math.min(0.05, dtRaw); lastT = now;
+    // The opaque title menu covers the entire scene. Leave the GPU idle until entry.
+    if (!entered && sheet.classList.contains("intro") && menuTab !== "court") return;
     if (dbg.on) dbg.begin(now, dtRaw);
     const t = now / 1000;
     if (entered && !panel && sheet.hidden) perfWatch(dtRaw);
     if (fpsEl) { fpsN++; fpsT += dtRaw; if (fpsT > 0.5) { fpsEl.textContent = Math.round(fpsN / fpsT) + " FPS · " + (ROOMS[room] ? ROOMS[room].label : "") + " · " + PS1.lines + " LINES · z " + P.z.toFixed(0); fpsN = 0; fpsT = 0; } }
-    if (entered && !panel && !cut) {
+    if (entered && !panel && !cut && sheet.hidden) {
       if (glide) glideStep(dt);
       // Tracking the falling drum changes the view only. Keep walking until the ring takes over.
       else if (world.fx.pull) pullStep(dt);
       else walkStep(dt);
     }
     room = world.roomAt(P.x, P.y, P.z);
-    if (room !== lastRoom) {
+    const roomChanged = room !== lastRoom;
+    if (roomChanged) {
       lastRoom = room;
       if (entered && !glide) { const line = S.rooms && S.rooms[room]; if (line) say(line, 3.5); chapter(room); }
       if (!seenRoom[room] && entered && !glide) { seenRoom[room] = 1; setTimeout(showMarks, 600); }
@@ -1012,7 +1018,7 @@
       if (sayT <= 0) frag.classList.remove("on");
     }
     labAcc += dt;
-    if (labAcc > 0.2) {
+    if (roomChanged || labAcc > 0.2) {
       labAcc = 0; const n = glide ? "" : ROOMS[room].label;
       if (lab.dataset.want !== n) { lab.dataset.want = n; lab.classList.add("swap"); setTimeout(() => { lab.textContent = lab.dataset.want; lab.classList.remove("swap"); }, 350); }
       if (dbg.on) dbg.mark("pick"); reticleCheck(); if (dbg.on) dbg.mark("pick", 1);
