@@ -337,7 +337,7 @@ BETH_ROOM(0, function (K) {
   cab.material = K.dark; cab.isPickable = false; termParts.push(cab);
   const cabBox = K.box(null, 0.34, 0.1, 0.3, 1.62, 0.35, 37.0); cabBox.material = K.dark; cabBox.isPickable = false; termParts.push(cabBox);
   const padH = halo(new C3(0.1, 0.3, 0.18), 2.0, 1.5, 0, 1.47 + TH * 0.8, 35.5, true);
-  function drawScreen(t) { terminal.draw(faceC.getContext("2d"), t || 0); faceT.update(); }
+  function drawScreen(t) { terminal.draw(faceC.getContext("2d"), t || 0, true); faceT.update(); }
 
   // THE LOOP. After the ending you stand outside again. The door is shut: two steel leaves. Your own prints lead
   // up the forecourt and the podium to it; none come back. Inside, the organ's note, far off. Come close and the
@@ -755,9 +755,51 @@ BETH_ROOM(0, function (K) {
   let entry = "", bad = "", badT = 0, pressI = -1, pressT = 0;
   const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "C", "0", "<"];
   const keyRect = (i) => ({ x: 17 + (i % 3) * 50, y: 132 + Math.floor(i / 3) * 31, w: 42, h: 24 });
+  function drawKey(g, k, r, down) {
+    const o = PANEL.key(g, r.x, r.y, r.w, r.h, down);
+    const c = down ? PANEL.green : k === "C" || k === "<" ? PANEL.dim : "#c5d0e0";
+    if (k === "<") {
+      g.fillStyle = c;
+      for (let j = 0; j < 5; j++) g.fillRect(r.x + 15 + j*2, r.y + 11 + o - j, 2, 2 + j*2);
+      g.fillRect(r.x + 23, r.y + 10 + o, 6, 4);
+    } else PANEL.glyphs(g, k, r.x + 17, r.y + 5 + o, 3, c);
+  }
+  // The altar keys share a sheet with the same legends as the close-up.
+  // Narrow each crown, leaving a sloping skirt that enters the socket.
+  const keySheet = TEX.canvas(176, 128), keyInk = keySheet.getContext("2d");
+  keyInk.fillStyle = "#141a24"; keyInk.fillRect(0, 0, 176, 128);
+  const keyMat = K.glow("hymnalKeys", C3.Black()), pitch = TW / 176;
+  const caps = KEYS.map((k, i) => {
+    const r = keyRect(i), top = r.y - 128;
+    drawKey(keyInk, k, { ...r, y: top }, false);
+    const cap = tPart(r.w*pitch, r.h*pitch, .032, (r.x+r.w/2-88)*pitch,
+      (272-r.y-r.h/2)*pitch, -.018, keyMat);
+    cap.name = "hymnalKey" + k;
+    const pos = cap.getVerticesData("position"), normal = cap.getVerticesData("normal"), uv = [];
+    for (let j = 0; j < pos.length; j += 3) {
+      if (normal[j+2] < -.9) {
+        const x = r.x + (pos[j] < 0 ? .5 : r.w-.5);
+        const y = top + (pos[j+1] > 0 ? .5 : r.h-.5);
+        uv.push(x/176, 1-y/128);
+      } else uv.push(.01, .5);
+      if (pos[j+2] < 0) { pos[j] *= .94; pos[j+1] *= .9; }
+    }
+    BABYLON.VertexData.ComputeNormals(pos, cap.getIndices(), normal);
+    cap.setVerticesData("normal", normal);
+    cap.setVerticesData("position", pos);
+    cap.setVerticesData("uv", uv);
+    return cap;
+  });
+  keyMat.emissiveTexture = K.dyn(keySheet);
+  function releaseKey() {
+    if (pressI >= 0) caps[pressI].position.z = -.018;
+    pressI = -1;
+  }
   function press(i) {
     if (i < 0 || open) return null;
+    releaseKey();
     pressI = i; pressT = performance.now();
+    if (!quiet?.matches) caps[i].position.z += .014;
     const k = KEYS[i];
     let res;
     if (k === "C") entry = ""; else if (k === "<") entry = entry.slice(0, -1); else if (entry.length < CODE.length) entry += k;
@@ -770,7 +812,7 @@ BETH_ROOM(0, function (K) {
   const QX = 16, QY = 30, QW = 144, QH = 76;                      // the screen
   const terminal = {
     title: "TERMINAL", w: 176, h: 272,
-    draw(g, t) {
+    draw(g, t, onAltar) {
       const now = performance.now(), wrong = now < badT, G = "#8dffc0", GD = "#2f9c68";
       PANEL.plate(g, 176, 272);
       // head: the mark, the name, a mains lamp and a state lamp
@@ -797,9 +839,11 @@ BETH_ROOM(0, function (K) {
       g.fillStyle = "#04060a"; g.fillRect(12, 113, 152, 1); g.fillStyle = "#222b39"; g.fillRect(12, 114, 152, 1);
       for (let n = 0; n < CODE.length; n++) PANEL.led(g, QX + 21 + n * 32, 119, open || (wrong ? !((now >> 7) & 1) : n < entry.length), wrong ? PANEL.red : PANEL.green);
       KEYS.forEach((k, i) => {
-        const r = keyRect(i), dn = i === pressI && now - pressT < 150, o = PANEL.key(g, r.x, r.y, r.w, r.h, dn), c = dn ? PANEL.green : k === "C" || k === "<" ? PANEL.dim : "#c5d0e0";
-        if (k === "<") { g.fillStyle = c; for (let j = 0; j < 5; j++) g.fillRect(r.x + 15 + j * 2, r.y + 11 + o - j, 2, 2 + j * 2); g.fillRect(r.x + 23, r.y + 10 + o, 6, 4); }
-        else PANEL.glyphs(g, k, r.x + 17, r.y + 5 + o, 3, c);
+        const r = keyRect(i);
+        if (onAltar) {
+          g.fillStyle = "#05070a";
+          g.fillRect(r.x-2, r.y-1, r.w+4, r.h+4);
+        } else drawKey(g, k, r, i === pressI && now - pressT < 150);
       });
       PANEL.vents(g, 67, 257, 9);
     },
@@ -890,6 +934,7 @@ BETH_ROOM(0, function (K) {
       if (crossL) crossL.intensity = 1.93 * breathe;
       const hum = 0.85 + Math.sin(t * 7) * 0.05 + (Math.random() < 0.02 ? -0.2 : 0);
       padH.visibility = hum * termK; if (padL) padL.intensity = 0.7 * hum * termK;
+      if (pressI >= 0 && performance.now() - pressT >= 150) releaseKey();
       acc += dt; if (acc > (performance.now() < badT + 300 ? 0.08 : 0.25)) { acc = 0; drawScreen(t); }
     },
     solve: openLid,

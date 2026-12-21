@@ -50,7 +50,7 @@
   // `haze` < 1 keeps far shapes a little darker than the sky. Rooms without `sky` get plain fog.
   const ROOMS = [
     // outside: snow, flat pale daylight. inside: the nave keeps its own dark air (used when you are through the door)
-    { label: "01 · CHAPEL",       fog: [0.66, 0.695, 0.74, 0.016], sky: { top: [0.52, 0.56, 0.62], glow: [0.37, 0.39, 0.41], dir: [0, 1], fall: 3.6, haze: 0.89 }, inside: { fog: [0.37, 0.43, 0.45, 0.002] } },   // cool air under the loft
+    { label: "01 · CHAPEL", pace: 1.12, fog: [0.66, 0.695, 0.74, 0.016], sky: { top: [0.52, 0.56, 0.62], glow: [0.37, 0.39, 0.41], dir: [0, 1], fall: 3.6, haze: 0.89 }, inside: { fog: [0.37, 0.43, 0.45, 0.002] } },   // cool air under the loft
     { label: "02 · THE DESCENT", fog: [0.075, 0.115, 0.18, 0.023] },
     { label: "03 · RELIQUARY", fog: [0.16, 0.20, 0.29, 0.034] },
     { label: "04 · HALL",      fog: [0.61, 0.645, 0.70, 0.0195], pace: 1.7, redFog: [0.61, 0.435, 0.46] },   // pace: you walk this much faster here (a long room); redFog: the air once the red has opened
@@ -222,6 +222,13 @@
   function joyAt(e) { setJoy(e.clientX - joy.ox, e.clientY - joy.oy); }
   // Each thumb owns one axis. The inner edge creeps, the outer edge goes
   // full speed. Crossing the dividing line reverses without lifting a thumb.
+  // Keep both hit zones live when the arrows fade. A held thumb reveals its own axis.
+  const drive = $("#drive");
+  function dismissArrows(e) {
+    if (e.pointerType === "touch" && entered && cfg.stick === "split")
+      drive.classList.add("used");
+  }
+  canvas.addEventListener("pointerdown", dismissArrows);
   function rocker(el, vertical) {
     const axis = { id:null, value:0 };
     let start, size;
@@ -243,6 +250,7 @@
     el.addEventListener("pointerdown", e => {
       if (axis.id !== null || !entered || cut || glide || panel || !sheet.hidden) return;
       e.preventDefault();
+      dismissArrows(e);
       const r = el.getBoundingClientRect();
       start = vertical ? r.top : r.left;
       size = vertical ? r.height : r.width;
@@ -580,7 +588,7 @@
   function setOpt(k) {
     if (k === "sound") { SOUND.setDrone(!SOUND.on); soundLabel(); }
     if (k === "crt") { cfg.crt = cfg.crt === "on" ? "off" : "on"; opt.set("crt", cfg.crt); }
-    if (k === "stick") { releaseInput(); cfg.stick = {split:"right", right:"left", left:"split"}[cfg.stick] || "split"; opt.set("stick", cfg.stick); }
+    if (k === "stick") { releaseInput(); drive.classList.remove("used"); cfg.stick = {split:"right", right:"left", left:"split"}[cfg.stick] || "split"; opt.set("stick", cfg.stick); }
     if (k === "render") { cfg.render = { auto: "sharp", sharp: "fast", fast: "auto" }[cfg.render] || "auto"; opt.set("render", cfg.render); applyRender(cfg.render); }
     const next = (list, v) => list[(list.indexOf(v) + 1) % list.length];
     if (k === "weather") { cfg.weather = cfg.weather === "snow" ? "fog" : "snow"; opt.set("weather", cfg.weather); }
@@ -896,7 +904,8 @@
     }
     // camera: at your eyes, looking where you face (or along the glide)
     st.shake = Math.max(0, st.shake - dt);
-    pace += ((ROOMS[room].pace || 1) * (world ? world.fx.pace : 1) - pace) * Math.min(1, dt * 1.6);      // each room has its own walking pace, eased in over about a second
+    const ENV = room === 0 && P.z > 9.6 ? ROOMS[0].inside : ROOMS[room];
+    pace += ((ENV.pace || 1) * (world ? world.fx.pace : 1) - pace) * Math.min(1, dt * 1.6);      // each room has its own walking pace, eased in over about a second
     const stride = Math.min(1, Math.abs(gait.v) / (MOVE.walk * pace));
     // head-bob: one smooth rise and fall per step (no bounce at the bottom), a little side to side, both eased in
     // and out with your speed and eased between floors
@@ -954,7 +963,6 @@
       if (warpK) { camera.fov *= 1 + warpK * (0.36 + 0.07 * Math.sin(t * 0.83)); camera.rotation.z = calm ? 0 : warpK * (Math.sin(t * 0.41) * 0.1 + Math.sin(t * 1.9) * 0.018); } }
 
     // fog eases toward the room you're in
-    const ENV = room === 0 && P.z > 9.6 ? ROOMS[0].inside : ROOMS[room];
     const FX = world.fx, RF = ROOMS[room].redFog, rk = RF ? FX.red : 0;
     let F = rk > 0 ? ENV.fog.map((v, i) => (i < 3 ? v + (RF[i] - v) * rk : v)) : ENV.fog;
     // through the shutter from the reliquary into the hall the air changes over a few metres (z 41..55), not at

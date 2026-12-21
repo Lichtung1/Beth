@@ -287,6 +287,12 @@ body.split:not(.panel-open) #drive { display: block; }
   display: flex; gap: 2px; position: absolute; bottom: calc(var(--b) + 22px);
   pointer-events: auto; touch-action: none;
 }
+#drive.used > div { opacity: 0; }
+#drive.used > div:is([data-side], :has(:focus-visible)) { opacity: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  #drive.used > div { transition: opacity .38s ease-out; }
+  #drive.used > div[data-side] { transition-duration: .12s; }
+}
 #walk { flex-direction: column; left: max(20px,env(safe-area-inset-left)); }
 #drive #steer { right: max(16px,env(safe-area-inset-right)); bottom: calc(var(--b) + 42px); }
 #drive button {

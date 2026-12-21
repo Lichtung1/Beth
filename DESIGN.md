@@ -18,7 +18,7 @@ Keep nearest sampling, Auto 300 → 240 → 200 short-side pixels, 5 bits per ch
 
 On iPhone, skip optional tap-to-focus. Keep puzzle panels, room lenses and authored camera beats. Scope gesture suppression to the gameplay canvas. Preserve browser zoom elsewhere. Release interrupted drags and clear focus on panel close, orientation change or app suspension.
 
-Phones default to split controls. Left thumb walks, right thumb turns, and MENU sits between them. Inner edges move slowly. Outer edges reach full speed. On phones the walk cap is 3.2 m/s before room pacing. The centre of the forward arrow gives 83% of that speed. Release each axis independently. Keep the floating stick available on either side. Keyboard and stick turns stop on release. Touch drag uses 2.2 radians per screen width. Preserve precise aiming near the hymnal and mains.
+Phones default to split controls. Left thumb walks, right thumb turns, and MENU sits between them. After the first touch in play, fade out both arrow guides. Keep their hit areas active and reveal each side while held. Skip fades with reduced motion. Inner edges move slowly. Outer edges reach full speed. On phones the walk cap is 3.2 m/s before room pacing. The centre of the forward arrow gives 83% of that speed. Release each axis independently. Keep the floating stick available on either side. Keyboard and stick turns stop on release. Touch drag uses 2.2 radians per screen width. Preserve precise aiming near the hymnal and mains.
 
 Room meshes use Babylon camera layers. Warm all rooms before narrowing the camera mask. Keep the tunnel visible from both sides. The Descent and Reliquary share the moving door and its surrounding wall and sill (relPartition), including beyond Z 29. Use the same mask for rendering and picks. Leave puzzles, animation and sound running when a room is hidden.
 
@@ -39,7 +39,7 @@ There are four runtime rooms. Exterior and Chapel share room 0. Descent and Serv
 
 **Room 0 · `js/rooms/church.js` and `js/foundry.js`**
 
-The ten-step approach crosses a barren snow court. The north chapel has a deep porch, a sloping slab and low wings. Each wing has two recessed bays and split piers carrying a projecting edge beam. Ribbed end walls rise to the courtyard rooflines. Keep the sky clear of wires. Staggered blocks recede into the mist behind the wings, leaving the sky open above the cross. Towers adapted from MOYAMOYA’s district enclose the court on three sides. The flanks have blind bases with no activity rooms. Behind spawn, concrete panels and bent reinforcing bars rise from a bank beginning at Z −36. The side walls stand at X ±23 with battered feet projecting 5.9 m. Preserve the original casting names for Blender compatibility.
+The ten-step approach crosses a barren snow court. Walking pace is 12% faster outdoors and eases back to normal at the chapel entrance. The north chapel has a deep porch, a sloping slab and low wings. Each wing has two recessed bays and split piers carrying a projecting edge beam. Ribbed end walls rise to the courtyard rooflines. Keep the sky clear of wires. Staggered blocks recede into the mist behind the wings, leaving the sky open above the cross. Towers adapted from MOYAMOYA’s district enclose the court on three sides. The flanks have blind bases with no activity rooms. Behind spawn, concrete panels and bent reinforcing bars rise from a bank beginning at Z −36. The side walls stand at X ±23 with battered feet projecting 5.9 m. Preserve the original casting names for Blender compatibility.
 
 The principal wall ribs line up with piers beneath a continuous beam. Keep the gaps dark at ground level. COURT on the start screen and exterior menu previews mist, concrete light and shadow depth on the surrounding blocks. Reset restores 170% mist, 160% concrete light and 68% shadow depth. Other settings stay unchanged.
 
@@ -54,7 +54,7 @@ On approach, the entrance leaves part with stone noise and falling dust. Keep th
 The six exposed nave spans bear on paired corbels every four metres from Z 18.3 to 38.3. The procedural zinc pipe ranks share one texture and their mouths light as a single mesh. Clerestory shafts, drifting snow, organ pipes and the lit cross frame the aisle. The floor and wall lightmaps use a second UV set for pew contact shadows, damp concrete and bands of daylight. Preserve enough separation between the terminal, hymn board and background at 200 pixels.
 
 - Past the pews, a seated figure can appear behind the player. The reveal depends on turning around. Proximity or a lingering look breaks the light and leaves the pew empty.
-- The hymn board gives **1995**. Enter it at the altar. The organ responds and the floor opens behind the altar. Both sides must lead safely onto the stairs.
+- The hymn board gives **1995**. Enter it at the altar. Keep the twelve raised keys aligned with the close-up and release each key after a press. The organ responds and the floor opens behind the altar. Both sides must lead safely onto the stairs.
 - On return, boot prints cross the snow and turn towards the back pew. A distant organ sounds. The exterior intake and the older inner door logic are separate. The current loop hook enables prints and sound. Verify the door visually before treating the older closed-door checklist as a requirement.
 
 **Camera regression.** The stair flight runs directly under the nave. The old rule pulled the view down about 32° while walking towards the entrance. At aisle centre, test Z = 15, 22 and 30 with feet at Y = 0. Facing the entrance must yield no stair target. The downhill rule compares feet height with `ST.y((ST.z(0) - z) / ST.RUN)` within 1.25 rises. A room-number check alone misses the upper treads.
@@ -93,7 +93,7 @@ After B-SIDE, the same saved flag that enables the boot prints also arms rack 07
 
 The shrine sits under a light well between fluted piers. Perforated uprights, angled bearing supports, patch fields and trays carry the central CRT, smaller sets and rotating cross. Braided looms descend through clamps. A floor cable connects the right-wall mains to the shrine. Keep the player-facing screens and candles unobstructed.
 
-- The chamfered metal surround frames a working gauge. The wall face and close-up share the panel drawing. Test the switches, needle, hinged lever and hit areas after any mounting change.
+- The chamfered metal surround frames a working gauge. The wall face and close-up share the enamel, slider positions and needle angle. The wall uses raised guides and a pivoting needle. Test the switches, needle, hinged lever and hit areas after any mounting change.
 - From reset, switches **2 and 4**, then the main lever, provide a known working test. Underload and overload should remain recoverable. On success the dial turns, screens wake and the Hall shutter rises.
 - The candle count controls the CRT channel. Channel **7** carries the mark. Verify the powered screen can be selected and the unpowered screen stays inactive.
 

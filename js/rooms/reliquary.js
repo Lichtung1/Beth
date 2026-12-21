@@ -201,16 +201,28 @@ BETH_ROOM(2, function (K) {
   const MZ = 32.4, MW = 0.92, MY = F + 1.48;
   // The chamfered pan carries the vents and fasteners. Run one uninterrupted
   // enamel face across the housing, keeping the controls at their original pitch.
-  const unit = MW / 176, lip = 11;
+  const unit = MW / 176, lip = 6;
   const faceC = TEX.canvas(176 + 2*lip, 272 + 2*lip);
   const width = faceC.width * unit, height = faceC.height * unit;
   const mBox = (...args) => K.tap(K.box(null, ...args), "mains");
-  const housing = mBox(.30, height, width, 8.8, MY, MZ);
-  housing.material = K.glow("mainsEnamel", new C3(.065,.08,.10));
+  // Fold the four edges into the foundry pan, just inside its vent strips.
+  // The return overlaps the pan by 2 mm to close the seam at grazing angles.
+  const panX = 8.827, faceX = panX - .037;
+  function rim(x, flare) {
+    const w = width/2 + flare, h = height/2 + flare;
+    return [new V3(x,-h,-w), new V3(x,h,-w), new V3(x,h,w), new V3(x,-h,w)];
+  }
+  const housing = mesh.CreateRibbon("mainsEnamel", {
+    pathArray: [rim(faceX, 0), rim(panX + .002, .026)],
+    closePath: true, sideOrientation: BABYLON.Mesh.DOUBLESIDE
+  }, scene);
+  housing.position.set(0, MY, MZ);
+  housing.material = K.glow("mainsEnamel", new C3(.115,.14,.18));
+  K.tap(housing, "mains");
   const faceT = K.dyn(faceC), faceM = K.glow("mainsFace", C3.Black());
   faceM.emissiveTexture = faceT;
   const mFace = mesh.CreatePlane("mainsFace", { width, height }, scene);
-  mFace.position.set(8.646, MY, MZ); mFace.rotation.y = Math.PI / 2;
+  mFace.position.set(faceX, MY, MZ); mFace.rotation.y = Math.PI / 2;
   mFace.material = faceM; K.tap(mFace, "mains");
   // THE BREAKER: one handle, the same in the room and in the close-up. It hinges on the face, in the MAIN well at
   // the bottom of the panel: two silver rods out of the face and a grip across their ends. Up = open; pulled, it
@@ -242,11 +254,11 @@ BETH_ROOM(2, function (K) {
   ink.fillStyle = "#dfe8f6"; ink.fillRect(84,0,1,5);
   const controlM = K.glow("controlTrim", C3.Black());
   controlM.emissiveTexture = K.dyn(trim);
-  function control(part, left, top, w, h, rod = false) {
+  function control(part, left, top, w, h, rod = false, texW = w, texH = h) {
     const p = part.getVerticesData("position"), n = part.getVerticesData("normal"), uv = [];
     for (let j=0; j<p.length; j+=3) {
       const u = .5-p[j+2]/(w*unit), v = .5-p[j+1]/(h*unit);
-      if (rod || n[j] < -.9) uv.push((left+.5+u*(w-1))/128,1-(top+.5+v*(h-1))/32);
+      if (rod || n[j] < -.9) uv.push((left+.5+u*(texW-1))/128,1-(top+.5+v*(texH-1))/32);
       else uv.push(.9,.5);
     }
     part.setVerticesData("uv",uv);
@@ -254,8 +266,8 @@ BETH_ROOM(2, function (K) {
   }
   let levA = LEV.up;
   const leverPivot = new BABYLON.TransformNode("leverP", scene);
-  leverPivot.position.set(8.608, rowY(LEV.hy), MZ);
-  control(mBox(.064, 9*unit, 76*unit, 8.618, leverPivot.position.y, MZ),50,16,76,9);
+  leverPivot.position.set(faceX - .038, rowY(LEV.hy), MZ);
+  control(mBox(.064, 9*unit, 76*unit, faceX - .028, leverPivot.position.y, MZ),50,16,76,9);
   for (const sg of [-1,1]) {
     const rod = mBox(LEV.len,5*unit,5*unit,-LEV.len/2,0,sg*LEV.rod);
     rod.parent = leverPivot;
@@ -267,11 +279,40 @@ BETH_ROOM(2, function (K) {
   const setLev = a => { levA = a; leverPivot.rotation.z = -a; grip.rotation.z = a; };
   setLev(LEV.up);
   const switches = LOADS.map((v,i) => {
-    const cap = mBox(.055,13*unit,20*unit,8.62,MY,MZ+(88-swRect(i).x-13)*unit);
+    const cap = mBox(.055,13*unit,20*unit,faceX - .026,MY,MZ+(88-swRect(i).x-13)*unit);
     cap.name = "mainsSwitch"+(i+1);
-    return { v, i, cap, on:false };
+    return { v, i, cap, on:false, row:capRow(i,false) };
   });
-  let faceDirty = true, faceAcc = 0;
+  // Raised steel guides flank each switch. The meter lip and guides share one draw.
+  const trimParts = [];
+  function rail(x, y, w, h, depth) {
+    const part = mesh.CreateBox("rail", {width: depth, height: h*unit, depth: w*unit}, scene);
+    part.position.set(faceX-depth/2, rowY(y+h/2), MZ+(88-x-w/2)*unit);
+    // Map only the brushed hinge strip, irrespective of the rail length.
+    control(part, 50, 16, w, h, false, 76, 9);
+    trimParts.push(part);
+  }
+  for (const sw of switches) {
+    const { x, y } = swRect(sw.i);
+    for (const dx of [1, 23]) rail(x+dx, y+9, 2, 40, .012);
+  }
+  for (const x of [10, 164]) rail(x, 23, 2, 82, .028);
+  for (const y of [23, 103]) rail(12, y, 152, 2, .028);
+  const guides = BABYLON.Mesh.MergeMeshes(trimParts, true, true);
+  guides.name = "mainsGuides";
+  K.tap(guides, "mains");
+
+  // The pivot points along +Z at zero load, then swings up towards the target.
+  const meterPivot = new BABYLON.TransformNode("meterPivot", scene);
+  meterPivot.position.set(faceX-.013, rowY(94), MZ);
+  const hand = K.tap(mesh.CreateBox("meterNeedle", {width:.008, height:2.4*unit, depth:60*unit}, scene), "mains");
+  hand.position.z = 23.6*unit;
+  hand.parent = meterPivot;
+  hand.material = K.glow("needleIvory", new C3(.93,.95,.98));
+  const hub = K.tap(mesh.CreateBox("meterHub", {width:.025, height:6.4*unit, depth:6.4*unit}, scene), "mains");
+  hub.position.set(faceX-.012, rowY(94), MZ);
+  hub.material = K.glow("needleHub", new C3(.56,.62,.71));
+  let faceDirty = true;
   // Crop off the close-up bezel and bake the shadow under the upper vent once.
   const enamel = TEX.canvas(faceC.width, faceC.height);
   const coat = enamel.getContext("2d");
@@ -288,10 +329,11 @@ BETH_ROOM(2, function (K) {
   faceInk.translate(lip, lip);
   function drawFace() {
     mains.draw(faceInk, 0, true);
-    faceT.update(); faceDirty = false; needleDrawn = needle;
+    faceT.update(); faceDirty = false;
   }
-  let needle = 0, needleDrawn = -1;
-  function drawDial(g, cx, cy, R0, s) {       // the gauge, at any size (s = pixel scale): silver ticks, one red mark, a pale needle
+  let needle = 0;
+  const needleAngle = () => Math.min(GMAX + .8, needle) * Math.PI / GMAX;
+  function drawDial(g, cx, cy, R0, s, onWall) {       // the gauge, at any size (s = pixel scale): silver ticks, one red mark, a pale needle
     const ang = (v) => Math.PI + (v / GMAX) * Math.PI, big = s >= 1.5;
     g.strokeStyle = "#222b39"; g.lineWidth = s; g.beginPath(); g.arc(cx, cy, R0 + 2 * s, Math.PI, Math.PI * 2); g.stroke();
     for (let v = 0; v <= GMAX; v++) {
@@ -302,14 +344,15 @@ BETH_ROOM(2, function (K) {
       g.beginPath(); g.moveTo(cx + Math.cos(a) * R0, cy + Math.sin(a) * R0); g.lineTo(cx + Math.cos(a) * (R0 - l), cy + Math.sin(a) * (R0 - l)); g.stroke();
     }
     if (big) { const a = ang(TARGET); g.fillStyle = "#ff3a22"; g.fillRect(Math.round(cx + Math.cos(a) * (R0 + 5 * s)) - 2, Math.round(cy + Math.sin(a) * (R0 + 5 * s)) - 2, 4, 4); }
-    const a = ang(Math.min(GMAX + 0.8, needle));
+    if (onWall) return;
+    const a = Math.PI + needleAngle();
     g.strokeStyle = "#eef3fa"; g.lineWidth = 1.5 * s; g.beginPath(); g.moveTo(cx - Math.cos(a) * 4 * s, cy - Math.sin(a) * 4 * s); g.lineTo(cx + Math.cos(a) * (R0 - 3 * s), cy + Math.sin(a) * (R0 - 3 * s)); g.stroke();
     g.fillStyle = "#aeb9ca"; g.fillRect(cx - 2 * s, cy - 2 * s, 4 * s, 4 * s); g.fillStyle = "#04060a"; g.fillRect(cx - s / 2, cy - s / 2, s, s);
   }
   const load = () => switches.reduce((a, s) => a + (s.on ? s.v : 0), 0);
   function setSwitch(sw, on) {
     sw.on = on;
-    sw.cap.position.y = rowY(capRow(sw.i,on)+6.5);
+    sw.cap.position.y = rowY(sw.row + 6.5);
     control(sw.cap,on ? 26 : 2,16,20,13);
     faceDirty = true;
   }
@@ -383,7 +426,7 @@ BETH_ROOM(2, function (K) {
   });
   K.gate({ x0: -3, x1: 3, z0: 43, z1: 46, y0: -57, y1: -54, line: () => S.locked && S.locked[2], open: () => power });
   K.look({ x: 0, y: crtPos.y, z: 38, r: 15, when: (x, y, z) => y < -50 && z > 21 && z < 36 });
-  K.look({ x: 8.6, y: MY, z: MZ, r: 5, when: (x, y, z) => y < -50 && z > 21 });
+  K.look({ x: faceX, y: MY, z: MZ, r: 5, when: (x, y, z) => y < -50 && z > 21 });
 
   // ---------------- the CRT: dead until the power holds; then the candles choose the channel ----------------
   const chanByCount = ["static", "name", "line", "figure", "bars", "wave", "static", "figure", "line", "bars"];
@@ -465,19 +508,29 @@ BETH_ROOM(2, function (K) {
     setTimeout(() => K.sfx("stone"), 900);
     K.tween(4.5, (k) => (shutter.position.y = shutterY0 + (shutterY1 - shutterY0) * K.ease(Math.max(0, k * 1.25 - 0.25))), () => K.solved(2));
   }
-  let leverAnim = 0;
+  let pullId = 0;
   function pullMain() {
-    leverAnim = 0.5;
-    faceDirty = true;
-    const v0 = load(), holds = power || v0 === TARGET, a0 = levA;
-    K.tween(0.3, (k) => setLev(a0 + (LEV.down - a0) * k * k), () => { K.sfx("clank"); if (!holds) setTimeout(() => K.tween(0.5, (k) => setLev(LEV.down + (LEV.up - LEV.down) * K.ease(k))), 450); });
+    // A retry can arrive during either stroke or the delayed spring return.
+    const id = ++pullId, a0 = levA, v = load();
+    K.tween(.3, k => {
+      if (id === pullId) setLev(a0 + (LEV.down - a0) * k * k);
+    }, () => {
+      if (id !== pullId) return;
+      K.sfx("clank");
+      if (power) return;
+      setTimeout(() => {
+        if (id !== pullId || power) return;
+        K.tween(.5, k => {
+          if (id === pullId && !power) setLev(LEV.down + (LEV.up - LEV.down) * K.ease(k));
+        });
+      }, 450);
+    });
     const surge = () => { if (still) return; const base = [wellL.intensity, h3.intensity]; K.tween(1.4, (k) => { const f = Math.random() < 0.5 ? 0.1 : 1; wellL.intensity = base[0] * f; h3.intensity = base[1] * f; if (k >= 1) { wellL.intensity = base[0]; h3.intensity = base[1]; } }); };
     if (power) { surge(); crtFlash = 0.4; return { sfx: "surge" }; }
-    const v = load();
     if (v === TARGET) { surge(); powerOn(false); return { sfx: "power", close: 1.4 }; }
     if (v > TARGET) {
       surge(); needle = GMAX + 2;
-      setTimeout(() => { switches.forEach((s) => setSwitch(s, false)); K.sfx("click"); }, 700);
+      setTimeout(() => { if (!power) { switches.forEach(s => setSwitch(s, false)); K.sfx("click"); } }, 700);
       return { sfx: "surge", glitch: true, line: S.lines && S.lines.tooMuch };
     }
     crtFlash = 0.35;
@@ -489,22 +542,24 @@ BETH_ROOM(2, function (K) {
   const mains = {
     title: "MAINS", w: 176, h: 272,
     draw(g, t, onWall) {
-      if (onWall) g.drawImage(enamel, -lip, -lip);
-      else PANEL.plate(g, 176, 272);
-      const legend = onWall ? { size: 16, color: PANEL.steel } : undefined;
+      g.drawImage(enamel, -lip, -lip);
+      const legend = { size: 16, color: PANEL.steel };
       PANEL.label(g, "MAINS", 14, 15, legend); PANEL.led(g, 155, 12, power, PANEL.green);
-      if (power) PANEL.label(g, "HALL", 108, 15, { size: onWall ? 16 : 10, color: "#cedfeb" });
-      PANEL.well(g, 14, 26, 148, 76); drawDial(g, 88, 94, 58, 1.6);
+      if (power) PANEL.label(g, "HALL", 108, 15, { size: 16, color: "#cedfeb" });
+      PANEL.well(g, 14, 26, 148, 76); drawDial(g, 88, 94, 58, 1.6, onWall);
       switches.forEach((s, i) => {
         const r = swRect(i);
         PANEL.led(g, r.x + 10, r.y, s.on, PANEL.red);
         g.fillStyle = "#04060a"; g.fillRect(r.x + 5, r.y + 9, 16, 40); g.fillStyle = "#0b0f15"; g.fillRect(r.x + 6, r.y + 10, 14, 38);
         g.fillStyle = "#222b39"; g.fillRect(r.x + 12, r.y + 12, 2, 34);
-        if (!onWall) g.drawImage(trim,s.on ? 26 : 2,16,20,13,r.x+3,capRow(i,s.on),20,13);
-        PANEL.glyphs(g, i + 1, r.x + 10, r.y + 56, 2, PANEL.dim);
+        if (!onWall) {
+          for (const dx of [1, 23]) g.drawImage(trim, 50, 16, 76, 9, r.x+dx, r.y+9, 2, 40);
+          g.drawImage(trim,s.on ? 26 : 2,16,20,13,r.x+3,Math.round(s.row),20,13);
+        }
+        PANEL.glyphs(g, i + 1, r.x + 10, r.y + 56, 2, PANEL.steel);
       });
       // the breaker (see THE BREAKER): its well, the hinge, and, in the close-up only, the handle from the front
-      PANEL.label(g, "MAIN", 30, onWall ? 188 : 190, legend); PANEL.led(g, 141, 187, power, PANEL.green);
+      PANEL.label(g, "MAIN", 30, 188, legend); PANEL.led(g, 141, 187, power, PANEL.green);
       PANEL.well(g, 30, 198, 116, 58);
       for (let j = 0; j < 7; j++) { g.fillStyle = "#1b222d"; g.fillRect(34, 202 + j * 8, 8, 3); g.fillRect(134, 202 + j * 8, 8, 3); }
       if (!onWall) {
@@ -586,18 +641,25 @@ BETH_ROOM(2, function (K) {
         vT += dt;
         vFlames.forEach((m, g) => { const on = vT > 1.6 + g * 0.9; if (on && !m.isEnabled()) { m.setEnabled(true); if (ctx.room === 2 && vT < 8) K.sfx("match"); } if (on) vHalo[g].visibility = 0.8 + Math.random() * 0.2; });
       }
-      if (leverAnim > 0 && leverAnim - dt <= 0) faceDirty = true;
-      leverAnim -= dt; crtFlash -= dt;
+      crtFlash -= dt;
       if (ctx.room !== 2) return;
       // as you come to the crossing, before the power: a groan overhead, the light in the well stutters, dust comes down the shaft
       K.once("r_groan", !power && ctx.eye.z > 29.6, () => { wellFlick = 1.4; K.fx.shake = 0.35; K.sfx("low"); K.sfx("stone"); K.dustFall(0, -44.5, 33, 50, 1.3, -3); });
       if (wellFlick > 0 && wellL) { wellFlick -= dt; wellL.intensity = wellFlick > 0 ? wellPower * (Math.random() < 0.5 ? 0.15 : 1) : wellPower; }
       crtAcc += dt; if (crtAcc > 0.1) { crtAcc = 0; drawCRT(t); }
       if (power && crtL) { const k = 0.9 + Math.sin(t * 6) * 0.05 + (Math.random() < 0.03 ? -0.25 : 0); crtL.intensity = 1.5 * k; crtH.visibility = k; }
+      // Both views follow the same slider travel, even when reversed mid-stroke.
+      for (const sw of switches) {
+        const end = capRow(sw.i, sw.on);
+        if (sw.row === end) continue;
+        const step = dt * 175;
+        sw.row = still ? end : sw.row + Math.max(-step, Math.min(step, end - sw.row));
+        sw.cap.position.y = rowY(sw.row + 6.5);
+      }
       const target = load();
       if (needle > GMAX + 1 && target <= GMAX) needle -= dt * 9; else needle += (target - needle) * Math.min(1, dt * 3);
-      faceAcc += dt;                              // the face on the wall: at once when something changed, while the needle moves, and 4 times a second anyway
-      if (faceDirty || Math.abs(needle - needleDrawn) > 0.04 || faceAcc > 0.25) { faceAcc = 0; drawFace(); }
+      meterPivot.rotation.x = -needleAngle();
+      if (faceDirty) drawFace();
     },
     solve: powerOn,
     answers: { setSwitch: (i, on) => setSwitch(switches[i], on), pullMain, loads: LOADS, target: TARGET },
