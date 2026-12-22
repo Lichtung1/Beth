@@ -45,10 +45,10 @@
     // the order you find them. Six pieces.
     writing: ["stay", "until", "the", "lights", "go", "out"],
 
-    // what the big screen in THE DESCENT says, now and then, small, under the cross (one time in three)
+    // what the big screen in THE DESCENT says, now and then, small, under the symbol (one time in three)
     crt: ["who calls me", "come forth", "the hour comes"],
 
-    // RELIQUARY. With this many candles lit, the powered CRT shows the mark (an inverted cross). Not needed for anything.
+    // RELIQUARY. With this many candles lit, the powered CRT shows the selected mark. Not needed for anything.
     channel: 7,
 
     // Captions on the Hall screens.

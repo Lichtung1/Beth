@@ -6,7 +6,9 @@
 
 **BETH is a machine disguised as a church.** From the snow, the building reads as a silent church. The descent reveals an institution large enough to house its own machinery. By the time the player reaches Beth, the relationship between worship and maintenance should feel obvious without exposition.
 
-Keep the first view almost empty. Use the dark porch, a few power lines, deep concrete cuts and a single luminous inverted cross to draw the player forward. The long upper stem and low crossbar matter. Let Winnipeg-inspired vertical fluting frame the broad, unbroken sanctuary. Below ground, repeat the cross sparingly through screens, gaps and light. Reserve the full green wire figure for the Hall.
+Keep the first view almost empty. Use the dark porch, a few power lines, deep concrete cuts and a single luminous symbol to draw the player forward. The default Blades are two parallel slits with long tapered ends. Let Winnipeg-inspired vertical fluting frame the broad, unbroken sanctuary. Below ground, repeat the symbol sparingly through screens, gaps and light. Reserve the full green wire figure for the Hall.
+
+Menu → Options → Symbol cycles through Blades, Cross and Diamonds. Apply it immediately and save it in `beth.symbol`. Keep the long upper stem and low crossbar for Cross. Check both chapel openings, the terminal, static, Descent screens, the unpowered shrine monitors, channel 7, the dial, the Hall ceiling, reflection and ending film together.
 
 ## Material and camera direction
 
@@ -39,11 +41,11 @@ There are four runtime rooms. Exterior and Chapel share room 0. Descent and Serv
 
 **Room 0 · `js/rooms/church.js` and `js/foundry.js`**
 
-The ten-step approach crosses a barren snow court. Walking pace is 12% faster outdoors and eases back to normal at the chapel entrance. The north chapel has a deep porch, a sloping slab and low wings. Each wing has two recessed bays and split piers carrying a projecting edge beam. Ribbed end walls rise to the courtyard rooflines. Keep the sky clear of wires. Staggered blocks recede into the mist behind the wings, leaving the sky open above the cross. Towers adapted from MOYAMOYA’s district enclose the court on three sides. The flanks have blind bases with no activity rooms. Behind spawn, concrete panels and bent reinforcing bars rise from a bank beginning at Z −36. The side walls stand at X ±23 with battered feet projecting 5.9 m. Preserve the original casting names for Blender compatibility.
+The ten-step approach crosses a barren snow court. Walking pace is 12% faster outdoors and eases back to normal at the chapel entrance. The north chapel has a deep porch, a sloping slab and low wings. Each wing has two recessed bays and split piers carrying a projecting edge beam. Ribbed end walls rise to the courtyard rooflines. Keep the sky clear of wires. Staggered blocks recede into the mist behind the wings, leaving the sky open above the symbol. Towers adapted from MOYAMOYA’s district enclose the court on three sides. The flanks have blind bases with no activity rooms. Behind spawn, concrete panels and bent reinforcing bars rise from a bank beginning at Z −36. The side walls stand at X ±23 with battered feet projecting 5.9 m. Preserve the original casting names for Blender compatibility.
 
 The principal wall ribs line up with piers beneath a continuous beam. Keep the gaps dark at ground level. COURT on the start screen and exterior menu previews mist, concrete light and shadow depth on the surrounding blocks. Reset restores 170% mist, 160% concrete light and 68% shadow depth. Other settings stay unchanged.
 
-Sparse gusts travel sideways along the step edges, with long still intervals. Keep them low enough to read the cross and the returning boot prints. Fog and reduced motion clear the ground drift. The snow blowing through the doorway has its own emitter.
+Sparse gusts travel sideways along the step edges, with long still intervals. Keep them low enough to read the symbol and the returning boot prints. Fog and reduced motion clear the ground drift. The snow blowing through the doorway has its own emitter.
 
 On approach, the entrance leaves part with stone noise and falling dust. Keep the direct walk clear. The freight lift, dense overhead wires and arbitrary skyline clutter were deliberately removed. Check the view behind spawn as carefully as the view ahead.
 
@@ -51,7 +53,7 @@ On approach, the entrance leaves part with stone noise and falling dust. Keep th
 
 **Room 0 · `js/rooms/church.js`**
 
-The six exposed nave spans bear on paired corbels every four metres from Z 18.3 to 38.3. The procedural zinc pipe ranks share one texture and their mouths light as a single mesh. Clerestory shafts, drifting snow, organ pipes and the lit cross frame the aisle. The floor and wall lightmaps use a second UV set for pew contact shadows, damp concrete and bands of daylight. Preserve enough separation between the terminal, hymn board and background at 200 pixels.
+The six exposed nave spans bear on paired corbels every four metres from Z 18.3 to 38.3. The procedural zinc pipe ranks share one texture and their mouths light as a single mesh. Clerestory shafts, drifting snow, organ pipes and the lit symbol frame the aisle. The floor and wall lightmaps use a second UV set for pew contact shadows, damp concrete and bands of daylight. Preserve enough separation between the terminal, hymn board and background at 200 pixels.
 
 - Past the pews, a seated figure can appear behind the player. The reveal depends on turning around. Proximity or a lingering look breaks the light and leaves the pew empty.
 - The hymn board gives **1995**. Enter it at the altar. Keep the twelve raised keys aligned with the close-up and release each key after a press. The organ responds and the floor opens behind the altar. Both sides must lead safely onto the stairs.
@@ -91,7 +93,7 @@ After RETURN, the same saved flag that enables the boot prints also arms rack 07
 
 **Room 2 · `js/rooms/reliquary.js` and `js/foundry.js`**
 
-The shrine sits under a light well between fluted piers. Perforated uprights, angled bearing supports, patch fields and trays carry the central CRT, smaller sets and rotating cross. Braided looms descend through clamps. A floor cable connects the right-wall mains to the shrine. Keep the player-facing screens and candles unobstructed.
+The shrine sits under a light well between fluted piers. Perforated uprights, angled bearing supports, patch fields and trays carry the central CRT, smaller sets and illuminated symbol on the rotating dial. Braided looms descend through clamps. A floor cable connects the right-wall mains to the shrine. Keep the player-facing screens and candles unobstructed.
 
 - The chamfered metal surround frames a working gauge. The wall face and close-up share the enamel, slider positions and needle angle. The wall uses raised guides and a pivoting needle. Test the switches, needle, hinged lever and hit areas after any mounting change.
 - From reset, switches **2 and 4**, then the main lever, provide a known working test. Underload and overload should remain recoverable. On success the dial turns, screens wake and the Hall shutter rises.
@@ -107,9 +109,9 @@ The route stays lit on return, including the lamp across the lintel. Restore the
 
 **Room 3 · `js/rooms/hall.js`, `js/water.js` and `js/main.js`**
 
-The flooded nave narrows towards Beth under a cross of daylight. Passing screens wake. Halfway between the third and fourth pairs of pillars (Z = 90.5), the red blade lights run from Beth towards the entrance. All nine pairs reach full brightness within two seconds, before the first skip. Reduced motion fades them together. The water rings, ceiling change and red wash still wait for the threshold. Static builds, drops into silence and gives way to the awakening. Ease walking to 26% of Hall speed at the first swing. Each clamp knocks down one screen. The second impact releases the overhead mechanism, then the ring draws the player forward. RETURN reloads the album menu. Entering again starts in the snow. The Hall is the payoff, with no additional combination puzzle.
+The flooded nave narrows towards Beth under the symbol cut in daylight. Passing screens wake. Halfway between the third and fourth pairs of pillars (Z = 90.5), the red blade lights run from Beth towards the entrance. All nine pairs reach full brightness within two seconds, before the first skip. Reduced motion fades them together. The water rings, ceiling change and red wash still wait for the threshold. Static builds, drops into silence and gives way to the awakening. Ease walking to 26% of Hall speed at the first swing. Each clamp knocks down one screen. The second impact releases the overhead mechanism, then the ring draws the player forward. RETURN reloads the album menu. Entering again starts in the snow. The Hall is the payoff, with no additional combination puzzle.
 
-As the player passes Z 66, the water briefly reflects the chapel cross. The existing water surface carries the reflection without another camera.
+As the player passes Z 66, the water briefly reflects the chapel symbol. The existing water surface carries the reflection without another camera.
 
 The flooded aisle repeats the Reliquary’s equipment language. Service panels and tide marks sit over the original plinths. All three rooms share the kit CRT casing and its equipment atlas projection. The bowed glass faces local −Z. Parent each suspended glass at local zero. Two sets per row carry the signal before their circuit goes dark. The six yoke sockets stay overhead when the banded cable head falls. Keep the leads seated through the first lurch and preserve the water impact. The two pendulum plugs rest in recessed sleeves carried by the rear wall. Keep their supports in `socketSupports` because the imported `hallMass` predates the brackets. The cable draws taut for 0.36 seconds before it releases, leaving a dark opening and a little dust. Reduced motion skips the wind-up and dust. Recessed circuit traces run across the far wall behind the sockets.
 

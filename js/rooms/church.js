@@ -1,12 +1,12 @@
 /* 01 CHAPEL: a concrete church alone in the snow, on a podium above a white forecourt; a broad stair up to it.
    Outside is pale, flat daylight and falling snow (ROOMS[0] in main.js); inside is the dark (ROOMS[0].inside).
    LOOK: the sky glows silver straight behind the building (ROOMS[0].sky in main.js), so the front is a
-   dark mass with one cut in it: an inverted cross. Inside, the same cross is cut through the end wall and
+   dark mass with one cut in it: a luminous symbol. Inside, the same symbol is cut through the end wall and
    is the only real light; it lies down the floor toward you. Clerestory slits, bare benches, a block altar.
-   CHECKPOINT: the hymn board by the cross gives two numbers. Key them into the terminal on the altar and
+   CHECKPOINT: the hymn board by the symbol gives two numbers. Key them into the terminal on the altar and
    the floor behind the altar parts; under it a straight stair runs down, back under the nave, through the
    stairwell ceiling to its platform. You walk it both ways: no fall. Code: SITE.code.
-   THE STAIR HEAD: the altar has NOT been moved (it sits where the cross's light meets the dais; 2 m forward it
+   THE STAIR HEAD: the altar has NOT been moved (it sits where the symbol's light meets the dais; 2 m forward it
    would hang over the dais edge). Instead the far end of the opening widens into a small sunken landing with two
    steps down into it from both sides and from the back, so coming round the altar on either side you just step
    down and in: no squeezing behind and turning in a 1.2 m strip. Closed, the leaves draw a T on the floor. */
@@ -87,7 +87,7 @@ BETH_ROOM(0, function (K) {
   for (let i = 0; i < 10; i++) K.slab("plaza", -SX + 0.03, SX - 0.03, -3,      /* 3 cm in from the walls either side: flush, they flickered */ LOW + 0.18 * (i + 1), SZ0 + 0.7 * i, SZ0 + 0.7 * (i + 1));
   K.slab("church", -140, -SX, LOW - 0.2, 0.12, SZ0 - 0.2, SZ0); K.slab("church", SX, 140, LOW - 0.2, 0.12, SZ0 - 0.2, SZ0);
   [-1, 1].forEach((s) => { K.slab("church", s < 0 ? -SX - 0.6 : SX, s < 0 ? -SX : SX + 0.6, LOW - 0.2, 0.7, SZ0 - 0.8, SZ1 + 0.4); K.slab("plaza", s < 0 ? -SX - 0.6 : SX, s < 0 ? -SX : SX + 0.6, 0.7, 0.82, SZ0 - 0.8, SZ1 + 0.4); });
-  // The new shell surrounds the original nave. Keep this backing entirely behind the cross.
+  // The new shell surrounds the original nave. Keep this backing entirely behind the symbol.
   const SN=TEX.rng(91);
   E(-12,-1.2,0,17,9.3,10); E(1.2,12,0,17,9.3,10); E(-1.2,1.2,5.56,17,9.3,10);
   E(-9,-8,0,18,10,46); E(8,9,0,18,10,46); E(-9,9,17,18,10,46);
@@ -112,14 +112,12 @@ BETH_ROOM(0, function (K) {
     K.put("plaza", m);
   }
 
-  // Light source behind the deep cross-shaped void in the sloping wall.
-  const slot=(w,h,y)=>{
-    const blade=glowPlane(w,h*Math.hypot(1,.158),0,y,3.65+(y-5.56)*.158+.041);
-    blade.rotation.x=Math.atan(.158);
-  };
-  slot(.49,13.12,13.86);slot(4.76,.51,9.805);
-  halo(new C3(.16,.19,.23),2.3,14,0,13.86,4.78).rotation.x=Math.atan(.158);
-  halo(new C3(.17,.19,.22),6.4,1.45,0,9.805,3.56);
+  // Recess the glass just behind the sloped front face.
+  const glass = glowPlane(4.76,13.12*Math.hypot(1,.158),0,13.86,3.65+8.3*.158+.041);
+  glass.rotation.x=Math.atan(.158);
+  const courtHalo=halo(new C3(.16,.19,.23),3.4,14,0,13.86,4.78);
+  courtHalo.rotation.x=Math.atan(.158);
+  MARK.only("cross",halo(new C3(.17,.19,.22),6.4,1.45,0,9.805,3.56));
   // low lamps up the approach
   const posts = [], lampRows = [];        // THE LAMPS KNOW YOU: each pair comes on as you reach it and goes out behind you (lampStep)
   [-11].forEach((z) => [-8.6, 8.6].forEach((x) => {
@@ -147,16 +145,61 @@ BETH_ROOM(0, function (K) {
   });
   N(-8, 8, 16, 16.5, 10, 45.8);
   for (let z = 14; z < 44; z += 4) N(-6, 6, 15.2, 16, z, z + 0.6);                              // beams
-  // the end wall, and the cross cut clean through it
+  // Separate inserts keep the rear wall and its real reveals in the return monitor.
   N(-8, -1.6, 0, 16, 44, 45); N(1.6, 8, 0, 16, 44, 45);
-  N(-1.6, -0.2, 0, 5.6, 44, 45); N(0.2, 1.6, 0, 5.6, 44, 45); N(-1.6, -0.2, 6, 16, 44, 45); N(0.2, 1.6, 6, 16, 44, 45);
-  N(-0.2, 0.2, 0, 4, 44, 45); N(-0.2, 0.2, 13, 16, 44, 45);
+  const inserts=MARK.styles.map(style=>{
+    const parts=[];
+    function panel(y,Y,a,b,A=a,B=b){
+      const m=mesh.CreateBox("reveal",{width:b-a,height:Y-y,depth:1},scene);
+      m.position.set((a+b)/2,(y+Y)/2,44.5);
+      const p=m.getVerticesData("position");
+      for(let i=0;i<p.length;i+=3){
+        const u=p[i]/(b-a)+.5, t=p[i+1]/(Y-y)+.5;
+        p[i]+=t*((1-u)*(A-a)+u*(B-b));
+      }
+      m.setVerticesData("position",p);
+      m.createNormals();
+      parts.push(m);
+    }
+    if(style==="cross"){
+      // Reuse the original six pours, keeping the seed sequence for later pours.
+      for(const [y,Y] of [[0,5.6],[6,16]]) for(const x of [-.9,.9])
+        parts.push(K.box(null,1.4,Y-y,1,x,(Y+y)/2,44.5));
+      parts.push(K.box(null,.4,4,1,0,2,44.5),K.box(null,.4,3,1,0,14.5,44.5));
+    }else{
+      panel(0,4,-1.6,1.6); panel(13,16,-1.6,1.6);
+      MARK.bands(style,4,13,MARK.halfWidth(style)*.72,(y,Y,r,R)=>{
+        panel(y,Y,-1.6,-.6-r,-1.6,-.6-R);
+        panel(y,Y,-.6+r,.6-r,-.6+R,.6-R);
+        panel(y,Y,.6+r,1.6,.6+R,1.6);
+      });
+    }
+    const m=BABYLON.Mesh.MergeMeshes(parts,true);
+    m.name="Nave opening "+style; m.material=inner; m.isPickable=false;
+    // Continue the imported wall's four-metre projection through the insert.
+    const p=m.getVerticesData("position"), uv=[], colors=[];
+    for(let i=0;i<p.length;i+=3){
+      uv.push(p[i]/4,p[i+1]/4);
+      colors.push(.92,.92,.92,1);
+    }
+    m.setVerticesData("color",colors);
+    m.setVerticesData("uv",uv);
+    m.setVerticesData("uv2",new Array(uv.length).fill(.008));
+    MARK.only(style,m);
+    return m;
+  });
   const crossSlot = glowPlane(4, 10, 0, 8.5, 45.4);
   const crossH = [halo(new C3(0.42, 0.48, 0.62), 2.6, 13, 0, 8.5, 43.9), halo(new C3(0.42, 0.48, 0.62), 6.5, 2.6, 0, 5.8, 43.88)];
+  MARK.only("cross",crossH[1]);
+  MARK.watch(style=>{
+    courtHalo.scaling.x=style==="cross"?2.3:3.4;
+    crossH[0].scaling.x=style==="cross"?2.6:3.3;
+  });
   // its light lying down the floor
   const streak = (sx, sy, y, z, c) => (halo(c, sx, sy, 0, y, z).rotation.x = Math.PI / 2);
   streak(1.5, 26, 0.03, 22, new C3(0.16, 0.19, 0.27));
   const daisGlow = [halo(new C3(0.2, 0.24, 0.33), 2.2, 9, 0, 0.33, 39.4), halo(new C3(0.12, 0.14, 0.2), 7, 3, 0, 0.33, 41.6)];
+  MARK.only("cross",daisGlow[1]);
   daisGlow.forEach((h) => (h.rotation.x = Math.PI / 2));
 
   const doorGlow = halo(new C3(0.2, 0.235, 0.24), 2.6, 9, 0, 0.035, 13.2); doorGlow.rotation.x = Math.PI / 2;                                         // daylight through the door, lying on the floor and the drift
@@ -311,7 +354,7 @@ BETH_ROOM(0, function (K) {
       setLight(d, Math.random() < 0.18 + near * 0.5 ? (Math.random() < 0.6 ? 0 : 0.35) : 1);
     });
   }
-  // the cross's light falls down the first steps once the floor is open
+  // the symbol's light falls down the first steps once the floor is open
   const slope = Math.atan(RISE / RUN);
   const stairGlow = halo(new C3(0.2, 0.24, 0.33), 2.0, 9, 0, 0.3 - 4.2 * RISE / RUN + 0.3, OZ1 - 4.2);
   stairGlow.rotation.x = Math.PI / 2 - slope; stairGlow.visibility = 0;
@@ -630,7 +673,7 @@ BETH_ROOM(0, function (K) {
     watcher.layerMask = 0x10000000;
     watcher.material = K.glow("watcherCloth",new C3(.21,.25,.31));
     watcher.setEnabled(true);
-    return [merged.nave,merged.naveFloor,merged.pewCast,crossSlot,watcher];
+    return [merged.nave,...inserts,merged.naveFloor,merged.pewCast,crossSlot,watcher];
   };
   const sit = { state: 0, seen: 0, away: 0 };                         // 0 not yet, 1 there, 2 gone
   function sitStep(dt, ctx) {
@@ -652,7 +695,7 @@ BETH_ROOM(0, function (K) {
     } else if (sit.seen > 0.3) { sit.away += dt; if (sit.away > 0.2) gone(); }                               // you looked away: they are gone when you look back
   }
 
-  // THE HYMN BOARD, left of the cross: a split-flap board. It stands at 00 / 00 until you come in through the door;
+  // THE HYMN BOARD, left of the symbol: a split-flap board. It stands at 00 / 00 until you come in through the door;
   // then each digit rattles round to its number, one after the other (`flipTo`). A wrong code sends them all round again.
   const hb = TEX.canvas(48, 64), hg = hb.getContext("2d");
   // digits drawn as 3 x 5 blocks, so they read at any resolution and need no font
@@ -729,12 +772,12 @@ BETH_ROOM(0, function (K) {
   K.hole(K.W(hR1.x0, hR1.x1, hR1.z0, hR1.z1, HY + RISE, null, null, () => open), hLand);
   K.hole(K.W(-HX, HX, HZ0, HZ1, HY + 2 * RISE, null, null, () => open), hR1);
 
-  // where the view goes by itself: the two crosses, the hymn board, the terminal
+  // where the view goes by itself: the two symbols, the hymn board, the terminal
   // Outside the view is scripted by where you stand (it must be first in this list). Level for the first few steps;
-  // then it lifts to the cross; it comes back down, slowly, well before the stair, and stays level up the steps,
+  // then it lifts to the symbol; it comes back down, slowly, well before the stair, and stays level up the steps,
   // across the porch and through the door. Nothing else may tip it out here.
   K.look({ when: (x, y, z) => y > -4 && z < 11.6, p: (x, y, z) => { const sm = (a, b, v) => { const k = Math.max(0, Math.min(1, (v - a) / (b - a))); return k * k * (3 - 2 * k); }; return -(.205 + .135 * sm(-27, -21.5, z)) * (1 - sm(-16, -8, z)); } });
-  // (v16: the glance up at the inner cross as you reached the door is gone. The view stays level from the top of the
+  // (v16: the glance up at the inner symbol as you reached the door is gone. The view stays level from the top of the
   // steps until you are inside; the lens does the work there instead: see K.lens below.)
   K.look({ x: 0, y: -1.3, z: 40.2, r: 10, arc: 2.3, when: (x, y, z) => open && y > 1.3 && z > 33.4 });            // the stair head, from anywhere on the dais once the floor is open: the view tips down into it as you come round the altar
   K.look({ x: -4.2, y: 2.5, z: 44, r: 6, when: (x, y, z) => y > 0 && !open });
@@ -816,13 +859,13 @@ BETH_ROOM(0, function (K) {
       const now = performance.now(), wrong = now < badT, G = "#8dffc0", GD = "#2f9c68";
       PANEL.plate(g, 176, 272);
       // head: the mark, the name, a mains lamp and a state lamp
-      PANEL.cross(g, 17, 10, 2, PANEL.steel); PANEL.label(g, "HYMNAL", 28, 16);
+      PANEL.mark(g, 17, 10, 2, PANEL.steel); PANEL.label(g, "HYMNAL", 28, 16);
       PANEL.led(g, 141, 13, true, "#3fae78"); PANEL.led(g, 153, 13, open || wrong, wrong ? PANEL.red : PANEL.green);
       // the hood's shadow, then the glass
       g.fillStyle = "#04060a"; g.fillRect(QX - 6, QY - 6, QW + 12, 4); g.fillStyle = "#2b3546"; g.fillRect(QX - 6, QY - 7, QW + 12, 1);
       PANEL.well(g, QX, QY, QW, QH, "screen");
       if (open) {
-        PANEL.cross(g, QX + 60, QY + 7, 8, "#b6ffd6", 13);
+        PANEL.mark(g, QX + 60, QY + 7, 8, "#b6ffd6", 13);
         PANEL.label(g, "OPEN", QX + QW / 2, QY + 64, { align: "center", color: G });
       } else {
         PANEL.label(g, "HYMN NO.", QX + 6, QY + 9, { color: GD });
@@ -862,7 +905,7 @@ BETH_ROOM(0, function (K) {
     }
   }
 
-  // THE LENS (focal length; main.js eases between them). Long in the porch so the door frames the cross; wide in the
+  // THE LENS (focal length; main.js eases between them). Long in the porch so the door frames the symbol; wide in the
   // nave for its height; long again on the stair so the tunnel closes round you.
   // (v31: the long lens in the porch and the wide one in the nave are gone: the change read as a glitch, not a room opening.)
   K.lens({ when: (x, y, z) => y > CEIL_STAIR && Math.abs(x) < 1.7 && z < 42.4 && y < 0.3 - (42.4 - z) * (RISE / RUN) + 3.2 && y < 1.2, f: 0.84 });
@@ -880,7 +923,7 @@ BETH_ROOM(0, function (K) {
       if(merged.nave) wallLight(merged.nave);
       if(merged.naveFloor) rake(merged.naveFloor);
       const out = [merged.church, merged.plaza, ...doorLeaves].filter(Boolean);
-      const inn = [merged.nave, merged.naveFloor, merged.pew, merged.pewCast, merged.stair, merged.pipeRanks, merged.loftCast, merged.windChests, altar, sitter, ...termParts, ...leaves].filter(Boolean);
+      const inn = [merged.nave, ...inserts, merged.naveFloor, merged.pew, merged.pewCast, merged.stair, merged.pipeRanks, merged.loftCast, merged.windChests, altar, sitter, ...termParts, ...leaves].filter(Boolean);
       // outside: dim blue from the sky, a cold rim from the glow behind, a breath of fill so the front has form
       K.hemi("cOut", new C3(0.76, 0.85, 0.85), new C3(0.41, 0.48, 0.51), 1.0, out);
       const rim = new BABYLON.DirectionalLight("cRim", new V3(-0.25, -0.3, -0.92), scene);
@@ -889,7 +932,7 @@ BETH_ROOM(0, function (K) {
       fill.intensity = 0.3; fill.diffuse = new C3(0.4, 0.5, 0.75); fill.specular = C3.Black(); fill.includedOnlyMeshes = out;
       const door = new BABYLON.PointLight("cDoor", new V3(0, 5.2, 6.4), scene);
       door.diffuse = new C3(0.7, 0.8, 1); door.specular = new C3(0.6, 0.7, 0.9); door.intensity = 1.1; door.range = 15; door.includedOnlyMeshes = [merged.church, merged.plaza].filter(Boolean);
-      // inside: almost nothing, then the cross
+      // inside: almost nothing, then the symbol
       K.hemi("cIn", new C3(0.15, 0.19, 0.3), new C3(0.035, 0.045, 0.075), 0.59, inn);
       crossL = new BABYLON.PointLight("cCross", new V3(0, 7.5, 42.2), scene);
       crossL.diffuse = new C3(0.82, 0.9, 1); crossL.specular = new C3(0.9, 0.95, 1); crossL.intensity = 1.93; crossL.range = 46; crossL.includedOnlyMeshes = inn;
@@ -929,7 +972,7 @@ BETH_ROOM(0, function (K) {
       if (!flipped && ez > 11.5 && ctx.eye.y > 0) flipTo(false);                                // the board wakes as you come through the door
       boardStep(dt);
       if (noteT >= 0 && noteT < 9) { noteT += dt; const k = Math.min(1, noteT / 1.2) * (noteT < 6 ? 1 : Math.max(0.3, 1 - (noteT - 6) / 3 * 0.7)); mouthM.alpha = k * (0.9 + Math.sin(t * 31) * 0.1); organH.visibility = k * 0.8; }
-      const breathe = 0.93 + Math.sin(t * 0.5) * 0.07;                                         // the light behind the cross drifts, never cuts out
+      const breathe = 0.93 + Math.sin(t * 0.5) * 0.07;                                         // the light behind the symbol drifts, never cuts out
       crossH.forEach((h) => (h.visibility = breathe));
       if (crossL) crossL.intensity = 1.93 * breathe;
       const hum = 0.85 + Math.sin(t * 7) * 0.05 + (Math.random() < 0.02 ? -0.2 : 0);

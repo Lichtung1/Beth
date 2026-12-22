@@ -299,7 +299,7 @@ BETH_ROOM(1, function (K) {
   const screenShaft = K.shaft({ name: "screenShaft", p: new V3(0, BY, BZf + 0.61), u: new V3(BW * 0.45, 0, 0), v: new V3(0, BH * 0.45, 0), d: new V3(0, -7, 18), spread: 1.35, k: 0.075, color: new C3(0.62, 0.7, 0.95) });
   const screenDust = K.motes([screenShaft], 70);
   const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)");
-  // what it says: SITE.crt, a line at a time, typed out, held, wiped; snow and a ghost of the cross between
+  // what it says: SITE.crt, a line at a time, typed out, held, wiped; snow and a ghost of the symbol between
   const SAY = (S.crt && S.crt.length ? S.crt : ["are you still there"]).map((l) => { const out = [""]; String(l).split(" ").forEach((w) => { const i = out.length - 1; if ((out[i] + " " + w).trim().length > 15 && out[i]) out.push(w); else out[i] = (out[i] + " " + w).trim(); }); return out; });
   let markOff = 0, markSet = false;                               // the mark's clock (drawBig), set as you come out of the ceiling
   let bigK = 1, bigOn = true, bigAcc = 0, bigDrawn = 1, sayI = 0, sayT0 = -1;
@@ -373,12 +373,21 @@ BETH_ROOM(1, function (K) {
     for(const sign of [-1,1]){
       g.fillStyle="#aab9d9";g.fillRect(cx0+sign*26,31,1,9);g.fillRect(cx0+sign*26-3,35,7,1);
     }
-    g.fillStyle="rgba(150,175,210,.32)";g.fillRect(cx0-1,17,2,36);g.fillRect(cx0-10,40,20,2);
+    g.fillStyle="rgba(150,175,210,.32)";MARK.draw(g,cx0,17,36,2,40,20);
     if (show > 0.02) {
       const cx = W / 2 + (Math.random() < 0.05 ? ((Math.random() * 3) | 0) - 1 : 0);
-      g.fillStyle = `rgba(150,170,225,${0.1 * show})`; g.fillRect(cx - 3, 8, 6, 48); g.fillRect(cx - 14, 38, 28, 5);
+      g.fillStyle = `rgba(150,170,225,${0.1 * show})`; MARK.draw(g,cx,8,48,6,38,28,5);
       for (let i = 0; i < 420 * show; i++) {                                     // the mark, out of the snow
-        const onBar = Math.random() < 0.6, x = onBar ? cx - 2 + Math.random() * 4 : cx - 12 + Math.random() * 24, y = onBar ? 9 + Math.random() * 46 : 39 + Math.random() * 3;
+        let x,y;
+        if(MARK.style==="cross"){
+          const onBar=Math.random()<.6;
+          x=onBar?cx-2+Math.random()*4:cx-12+Math.random()*24;
+          y=onBar?9+Math.random()*46:39+Math.random()*3;
+        }else{
+          const t=Math.random();
+          y=8+t*48;
+          x=cx+(Math.random()<.5?-7:7)+(2*Math.random()-1)*MARK.radius(t,6);
+        }
         const v = 150 + Math.random() * 105; g.fillStyle = `rgb(${v * 0.85 | 0},${v * 0.9 | 0},${v | 0})`; g.fillRect(x | 0, y | 0, 1, 1);
       }
       const L = SAY[((t / 48) | 0) % SAY.length];
@@ -474,7 +483,7 @@ BETH_ROOM(1, function (K) {
       const br = live * (reduced?.matches ? .75 : .83 + Math.sin(t * .7 + k) * .13);
       g.fillStyle = `rgb(${(32 * br) | 0},${(43 * br) | 0},${(61 * br) | 0})`; g.fillRect(0, 0, W, H);
       for (let i = 0; i < 70; i++) { const v = (90 + Math.random() * 110) * br; g.fillStyle = `rgb(${v * 0.8 | 0},${v * 0.88 | 0},${v | 0})`; g.fillRect((Math.random() * W) | 0, (Math.random() * H) | 0, 1, 1); }
-      if (((t * 0.25 + k * 1.7) | 0) % 5 === 0) { g.fillStyle = `rgba(220,230,255,${0.7 * br})`; g.fillRect(23, 6, 2, 22); g.fillRect(18, 20, 12, 2); }      // the mark
+      if (((t * 0.25 + k * 1.7) | 0) % 5 === 0) { g.fillStyle = `rgba(220,230,255,${0.7 * br})`; MARK.draw(g,24,6,22,2,20,12); }      // the mark
       g.fillStyle = "rgba(0,0,0,.32)";
       for (let row=1;row<H;row+=3) g.fillRect(0,row,W,1);
       const ry = reduced?.matches ? 18 : (t * 9 + k * 13) % (H + 10) - 5; g.fillStyle = `rgba(170,185,220,${0.12 * br})`; g.fillRect(0, ry, W, 3);
@@ -600,7 +609,7 @@ BETH_ROOM(1, function (K) {
         K.sfx("stone");
         if (!reduced?.matches) K.dustFall(3.6, CEIL-.3, BZf+6, 44, .8, -4);
       });
-      // the cross comes up out of the snow just as you come out of the ceiling, and holds while you come down toward it
+      // the symbol comes up out of the snow just as you come out of the ceiling, and holds while you come down toward it
       // (its 16 s cycle used to run on its own, so you could walk the whole stair and never see it). Once each way down.
       if (!markSet && e.z < ST.z(108) && e.z > ST.z(118) && y > YA) { const c = (t - markOff) % 16; if (c < 5 || c > 12) markOff = t - 4.7; markSet = true; }
       if (e.z > ST.z(104)) markSet = false;

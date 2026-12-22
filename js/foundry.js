@@ -4,6 +4,16 @@
  const tau=2*Math.PI, sides=[-1,1], F=-55.6;
  const add=(a,b)=>a.map((v,i)=>v+b[i]), sub=(a,b)=>a.map((v,i)=>v-b[i]), mul=(a,k)=>a.map(v=>v*k);
  const cross=([a,b,c],[d,e,f])=>[b*f-c*e,c*d-a*f,a*e-b*d], norm=a=>mul(a,1/(Math.hypot(...a)||1));
+ // One profile for the apertures, metalwork, phosphor and reflection.
+ const styles=['blades','cross','diamonds'];
+ const taper=style=>style==='diamonds' ? .5:3.85/13.08;
+ const halfWidth=style=>style==='diamonds' ? .48:.37;
+ function bands(style, low, high, radius, emit){
+  const end=(high-low)*taper(style);
+  emit(low,low+end,0,radius);
+  if(style!=='diamonds')emit(low+end,high-end,radius,radius);
+  emit(high-end,high,radius,0);
+ }
  function forge(emit, separateSeven=false, pierFoot=null) {
   let seed=202643;
   const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
@@ -113,9 +123,16 @@
    cast(...X(10.76,12),0,5.56,3.65,8.03,108);
    cast(...X(4.08,10.76),0,.42,4.1,7.84,101);
    cast(...X(4.08,10.76),.42,.50,4.09,7.83,209);
-   lintel(...X(.24,12),10.05,20.4,137);
-   lintel(...X(2.36,12),9.56,10.05,137);
-   lintel(...X(.24,12),7.32,9.56,137);
+  }
+  // Trapezoidal sections with real returns down both edges of the slot.
+  function prism(a,b,c,d,y,Y,front,back,L){
+   const p=[ [a,y,front(y)],[b,y,front(y)],[d,Y,front(Y)],[c,Y,front(Y)] ];
+   const t=p.map(([x,h])=>[x,h,back]);
+   q(...p,L);q(...t,L*.5);
+   for(let i=0;i<4;i++){
+    const j=(i+1)%4;
+    if(p[i][0]!==p[j][0]||p[i][1]!==p[j][1])q(p[i],p[j],t[j],t[i],L*.54);
+   }
   }
   lintel(-12,12,5.56,7.32,137);
   lintel(-12,12,20.4,21.65,137);
@@ -156,6 +173,23 @@
    flute(side*8.1,7.72,.5,5.54,9,.51,.64,69);
   }
   finish('North • sanctuary',0,[0,0,0],true);
+  const variants=typeof window==='undefined'?['blades']:styles;
+  for(const style of variants){
+   if(style==='cross'){
+    for(const s of sides){
+     const X=(a,b)=>s<0?[-b,-a]:[a,b];
+     lintel(...X(.24,12),10.05,20.4,137);
+     lintel(...X(2.36,12),9.56,10.05,137);
+     lintel(...X(.24,12),7.32,9.56,137);
+    }
+   }else bands(style,7.32,20.4,halfWidth(style),(y,Y,r,R)=>{
+    const c=style==='diamonds' ? .85:.83;
+    prism(-12,-c-r,-12,-c-R,y,Y,depth,10,137);
+    prism(-c+r,c-r,-c+R,c-R,y,Y,depth,10,137);
+    prism(c+r,12,c+R,12,y,Y,depth,10,137);
+   });
+   finish('North • opening '+style,0,[0,0,0],true);
+  }
   for(const s of sides){
    // A narrow joint borrows light from the nave, even before the leaves part.
    box(s*.68,2.78,6.36,1.22,5.56,.27,85);
@@ -673,9 +707,15 @@
   arc(1.73,.01,.06,156,[136,36,46,18]);
   arc(1.46,-.02,.025,184);
   finish('Dial',2,[0,-51.11,37.1]);sheet=false;
-  arc(1.51,-.03,.052,227);
-  box(0,.05,0,.109,2.56,.1,228);box(0,-.45,0,1.19,.102,.1,228);
-  finish('Icon',2,[0,-51.11,37.1]);
+  for(const style of variants){
+   arc(1.51,-.03,.052,227);
+   if(style==='cross'){
+    box(0,.05,0,.109,2.56,.1,228);box(0,-.45,0,1.19,.102,.1,228);
+   }else bands(style,-1.28,1.28,halfWidth(style)*.24,(y,Y,r,R)=>{
+    for(const x of [-.21,.21])prism(x-r,x+r,x-R,x+R,y,Y,()=>-.05,.05,228);
+   });
+   finish(style==='blades'?'Icon':'Icon '+style,2,[0,-51.11,37.1]);
+  }
   // Deep suspended coffers and cable combs on the processional axis.
   for(let j=0;j<9;j++){
    const z=58+13*j,x=19-1.3*j;
@@ -899,6 +939,36 @@
   fill(504,248,8,8,'white');
   return canvas;
  }
+ const listeners=[];
+ window.MARK={
+  styles, bands, halfWidth, style:'blades',
+  select(value){
+   this.style=styles.includes(value)?value:'blades';
+   for(const fn of listeners)fn(this.style);
+  },
+  watch(fn){listeners.push(fn);fn(this.style);},
+  only(style,...meshes){this.watch(value=>meshes.forEach(m=>m.setEnabled(value===style)));},
+  // Pixel centres keep the gap open even on the smallest tube.
+  radius(t,width){
+   return Math.max(.5,width*halfWidth(this.style)/.74*Math.min(1,t/taper(this.style),(1-t)/taper(this.style)));
+  },
+  rows(cx,y,h,width,paint){
+   const gap=Math.max(1.5,width*1.18);
+   for(let i=0;i<h;i++){
+    const radius=this.radius((i+.5)/h,width);
+    for(const x of [cx-gap,cx+gap]){
+     const w=Math.max(1,Math.round(radius*2));
+     paint(Math.round(x-w/2),y+i,w);
+    }
+   }
+  },
+  draw(g,cx,y,h,width,armY,armWidth,armHeight=width){
+   if(this.style==='cross'){
+    g.fillRect(cx-width/2,y,width,h);
+    g.fillRect(cx-armWidth/2,armY,armWidth,armHeight);
+   }else this.rows(cx,y,h,width,(x,j,w)=>g.fillRect(x,j,w,1));
+  }
+ };
  window.bethEquipmentAtlas=hardware;
  window.installFoundry=function(K){
   const {scene,C3}=K, pieces={}, mats={};
@@ -910,13 +980,13 @@
    if(edit)data=edit;
    const m=new BABYLON.Mesh(name,scene);
    const vd=Object.assign(new BABYLON.VertexData(),data);
-   if(room===2 && !edit && (name==='Choir • corbels'||name==='Dial'||name==='Icon'||name==='Reliquary • umbilicals')){
+   if(room===2 && !edit && (name==='Choir • corbels'||name==='Dial'||name.startsWith('Icon')||name==='Reliquary • umbilicals')){
     BABYLON.VertexData.ComputeNormals(vd.positions,vd.indices,vd.normals);
    }
    vd.applyToMesh(m);
    m.isPickable=false;m.position.set(...o);
    const equipment=/^(Dial$|Hall • service|Rotor|Bearing|Receiver|Brood|Lid |Reliquary)/.test(name);
-   const key=equipment?'hardware':name==='Icon'?'icon':stone?'cast':'enamel';
+   const key=equipment?'hardware':name.startsWith('Icon')?'icon':stone?'cast':'enamel';
    if(!mats[key]){
     const a=mats[key]=K.glow(key,C3.White());a.backFaceCulling=false;
     if(equipment){
@@ -937,6 +1007,9 @@
    K.answerSeven=k=>{for(const s of sides)pieces['Lid 07 '+s].position.x=s*.082*k;};
   }
   const icon=pieces.Icon,dial=pieces.Dial;
+  for(const style of styles){
+   MARK.only(style,pieces['North • opening '+style],style==='blades'?icon:pieces['Icon '+style]);
+  }
   // Snap to the mechanical stop on a restored save as well as on the first power-up.
   icon.material.emissiveColor.set(.16,.21,.29);
   dial.rotation.z=-.31;

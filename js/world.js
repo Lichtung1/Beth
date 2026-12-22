@@ -574,7 +574,16 @@
       // solids), whatever the exporter and loader did to the winding on the way here. If not, turn every face over.
       const vol = (Q, J) => { let v = 0; for (let i = 0; i < J.length; i += 3) { const a = J[i] * 3, b = J[i + 1] * 3, c = J[i + 2] * 3; v += Q[a] * (Q[b + 1] * Q[c + 2] - Q[b + 2] * Q[c + 1]) - Q[a + 1] * (Q[b] * Q[c + 2] - Q[b + 2] * Q[c]) + Q[a + 2] * (Q[b] * Q[c + 1] - Q[b + 1] * Q[c]); } return v; };
       const turn = vol(P, I) * vol(dst.getVerticesData("position"), dst.getIndices()) < 0;
-      const stack = []; for (let i = 0; i < I.length; i += 3) { const t = [V(I[i]), V(I[i + 1]), V(I[i + 2]), 0]; if (turn) { const q = t[1]; t[1] = t[2]; t[2] = q; t.forEach((v) => { if (v && v.n) v.n = v.n.map((x) => -x); }); } stack.push(t); }
+      // The six original blocks framing the nave cross are replaced by the
+      // selectable insert. Keep the rest of the imported chapel and its paint.
+      const inInsert = i => Math.abs(P[i*3]) <= 1.601 && P[i*3+2] >= 43.999 && P[i*3+2] <= 45.001;
+      const stack = [];
+      for (let i = 0; i < I.length; i += 3) {
+        if (k === "nave" && inInsert(I[i]) && inInsert(I[i+1]) && inInsert(I[i+2])) continue;
+        const t = [V(I[i]), V(I[i + 1]), V(I[i + 2]), 0];
+        if (turn) { const q = t[1]; t[1] = t[2]; t[2] = q; t.forEach((v) => { if (v && v.n) v.n = v.n.map((x) => -x); }); }
+        stack.push(t);
+      }
       while (stack.length) {
         const [a, b, c, dep] = stack.pop(), e = [d2(a, b), d2(b, c), d2(c, a)], m = Math.max(e[0], e[1], e[2]);
         if (m > maxE * maxE && dep < 14) { const i = e.indexOf(m), v = [a, b, c], A = v[i], B = v[(i + 1) % 3], Cc = v[(i + 2) % 3], M = mid(A, B); stack.push([A, M, Cc, dep + 1], [M, B, Cc, dep + 1]); continue; }

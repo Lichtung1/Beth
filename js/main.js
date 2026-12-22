@@ -79,6 +79,7 @@
   }
   // options kept between visits (MENU > OPTIONS): control layout, the CRT overlay, render height
   const opt = { get(k, d) { try { const v = localStorage.getItem("beth." + k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("beth." + k, v); } catch (e) {} } };
+  MARK.select(opt.get("symbol", "blades"));
   const courtControls = [
     ["mist", "Mist", 35, 170, 170],
     ["concrete", "Concrete light", 45, 160, 160],
@@ -585,6 +586,7 @@
     ["stick", "Controls", () => cfg.stick === "split" ? "SPLIT" : "STICK " + cfg.stick.toUpperCase()],
     ["render", "Picture", () => ({ auto: "AUTO", sharp: "SHARP", fast: "FAST" }[cfg.render] || "AUTO")],
     ["weather", "Outside", () => (cfg.weather === "snow" ? "SNOW" : "FOG")],
+    ["symbol", "Symbol", () => MARK.style.toUpperCase()],
     ["her", "Her", () => ({ holo: "HOLOGRAM", stone: "STONE", wire: "WIREFRAME" }[cfg.her] || "WIREFRAME")],
     ["dither", "Dither", () => DITHERS[cfg.dither] || "FINE"],
     ["damt", "Dither amount", () => (cfg.damt ? "x" + cfg.damt : "OFF")],
@@ -598,6 +600,7 @@
     if (k === "render") { cfg.render = { auto: "sharp", sharp: "fast", fast: "auto" }[cfg.render] || "auto"; opt.set("render", cfg.render); applyRender(cfg.render); }
     const next = (list, v) => list[(list.indexOf(v) + 1) % list.length];
     if (k === "weather") { cfg.weather = cfg.weather === "snow" ? "fog" : "snow"; opt.set("weather", cfg.weather); }
+    if (k === "symbol") { MARK.select(next(MARK.styles, MARK.style)); opt.set(k, MARK.style); }
     if (k === "her") { cfg.her = next(["holo", "stone", "wire"], cfg.her); opt.set("her", cfg.her); }
     if (k === "dither") { cfg.dither = (cfg.dither + 1) % DITHERS.length; opt.set("dither", cfg.dither); }
     if (k === "damt") { cfg.damt = next(DAMTS, cfg.damt); opt.set("damt", cfg.damt); }
@@ -666,7 +669,11 @@
       return;
     }
     if (b.dataset.tab) { courtView = 0; menuTab = b.dataset.tab; sheet.scrollTop = 0; buildIndex(); SOUND.sfx("click"); return; }
-    if (b.dataset.opt) { setOpt(b.dataset.opt); SOUND.sfx("click"); return; }
+    if (b.dataset.opt) {
+      setOpt(b.dataset.opt);
+      if (b.dataset.opt === "symbol") sheet.querySelector('[data-opt="symbol"].val').focus({preventScroll:true});
+      SOUND.sfx("click"); return;
+    }
     if (!entered && (b.dataset.room != null || b.dataset.skip != null)) enter(true);      // picking a room from the start menu goes in
     if (b.dataset.room != null) travel(+b.dataset.room);
     if (b.dataset.skip != null) {           // go round the puzzle: the world is left as if it were solved
@@ -741,8 +748,10 @@
     }
     if (sigK > 0.4 && Math.random() < sigK * 0.07) {                             // for one frame, the mark stands in the static
       const cx = w >> 1, y0 = (h * 0.2) | 0, y1 = (h * 0.8) | 0, ya = (h * 0.6) | 0, put = (x, y) => { const i = (y * w + x) * 4; d[i] = 235; d[i + 1] = 240; d[i + 2] = 255; d[i + 3] = 235; };
-      for (let y = y0; y < y1; y++) for (let x = cx - 2; x < cx + 2; x++) put(x, y);
-      for (let y = ya; y < ya + 4; y++) for (let x = cx - 13; x < cx + 13; x++) put(x, y);
+      if (MARK.style === "cross") {
+        for (let y = y0; y < y1; y++) for (let x = cx - 2; x < cx + 2; x++) put(x, y);
+        for (let y = ya; y < ya + 4; y++) for (let x = cx - 13; x < cx + 13; x++) put(x, y);
+      } else MARK.rows(cx, y0, y1-y0, 5, (x,y,n) => { for(let i=0;i<n;i++) put(x+i,y); });
     }
     ng.putImageData(im, 0, 0);
     noiseEl.style.display = "block"; noiseEl.style.opacity = Math.min(0.8, 0.1 + sigK * 0.55);

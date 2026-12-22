@@ -312,11 +312,16 @@ body.split:not(.panel-open) #drive { display: block; }
 #drive [data-side="first"] button:first-child, #drive [data-side="last"] button:last-child {
   color: #10141a; background: rgba(228,236,248,.8); border-color: white;
 }
-body.split #index { left: 50%; right: auto; transform: translateX(-50%); bottom: var(--b); font-size: 18px; font-weight: 500; letter-spacing: .16em; padding: 13px 9px; min-height: 44px; background: rgba(8,10,16,.44); color: var(--ink); }
-body.split #index::before { display: none; }
+/* Keep the desktop wordmark between the two touch controls. */
+body.split #index {
+  left: 50%; right: auto; transform: translateX(-50%); white-space: nowrap;
+  font-size: clamp(18px, 6vw, 34px); min-height: 44px;
+  filter: drop-shadow(0 1px 1px #080a10);
+}
+body.split #index::before { width: .65em; height: .44em; margin-right: .35em; vertical-align: .06em; }
 body.split #frag { bottom: calc(var(--b) + clamp(145px, 34vmin, 178px)); }
 @media (max-width: 340px) {
-  body.split #index { font-size: 15px; padding-inline: 5px; }
+  body.split #index { padding-inline: 5px; }
   #drive #steer { right: 8px; }
 }
 

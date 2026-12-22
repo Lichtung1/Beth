@@ -1,12 +1,12 @@
-/* 04 HALL: the ending. One long pale nave, wading depth, and her at the far end under a cross of light.
-   LOOK (Tange's cathedral): the side walls step inward as they rise until only a slot of sky is left; that slot
-   and one cross arm over her are the inverted cross again, lying on the ceiling. Dark blades stand out of both
+/* 04 HALL: the ending. One long pale nave, wading depth, and her at the far end under a symbol of light.
+   LOOK (Tange's cathedral): the side walls step inward as they rise. The chapel symbol spans the ceiling
+   in strips of daylight. Dark blades stand out of both
    walls, each reaching further in than the last, so the whole room closes on her and on the red line behind her.
    NO PUZZLE. Walk toward her. Dead screens on tall plinths stand close either side of the way, an avenue, and
    wake green as you pass. The blades light red beyond the third bay. A SIGNAL builds as you walk: static over the whole view and in the sound (K.fx.noise),
    light at the door, heavy near her. At WAKE m it cuts dead: silence, one beat of black, then her screen plays
-   (SITE.video when hosted, the breathing cross otherwise) and every screen in the room takes up her film, in a
-   wave from her back to the door. Closer still (OPEN m) the red line opens: the ceiling cross dims,
+   (SITE.video when hosted, the breathing symbol otherwise) and every screen in the room takes up her film, in a
+   wave from her back to the door. Closer still (OPEN m) the red line opens: the ceiling symbol dims,
    rings go out over the water, the air turns
    faintly red (K.fx.red). Walk into the red, or tap it: the ending (K.secret). She turns to watch you. */
 BETH_ROOM(3, function (K) {
@@ -181,27 +181,48 @@ BETH_ROOM(3, function (K) {
   // (v24: the empty plinth that stood by the door, its candles and the cut cable over it are gone, at the band's word:
   //  nobody could tell what it was. Removed from blender/world.blend too.)
 
-  // ---------------- light: the cross on the ceiling, the red line ----------------
+  // ---------------- light: the symbol on the ceiling, the red line ----------------
   const SILVER = new C3(0.93, 0.97, 1), GREEN = new C3(0.35, 1, 0.6), red = new C3(0.95, 0.12, 0.08);
   const flat = (w, d, x, y, z, m) => { const p = mesh.CreatePlane("hl", { width: w, height: d }, scene); p.rotation.x = Math.PI / 2; p.position.set(x, y, z); p.material = m; p.isPickable = false; return p; };
   const skyM = K.glow("hallSky", SILVER); skyM.backFaceCulling = false; skyM.fogEnabled = false;
-  flat(1.8, Z1 - Z0 - 4, 0, CE - 0.04, (Z0 + Z1) / 2, skyM); flat(20, 1.8, 0, CE - 0.05, BZ, skyM);
+  MARK.only("cross",flat(1.8,Z1-Z0-4,0,CE-.04,(Z0+Z1)/2,skyM),flat(20,1.8,0,CE-.05,BZ,skyM));
+  for(const style of ["blades","diamonds"]){
+    const p=new BABYLON.Mesh("Hall opening "+style,scene), vd=new BABYLON.VertexData();
+    vd.positions=[]; vd.indices=[];
+    MARK.bands(style,Z0+2,Z1-2,MARK.halfWidth(style)*2.7,(z,Z,r,R)=>{
+      for(const x of [-2.45,2.45]){
+        const i=vd.positions.length/3;
+        vd.positions.push(x-r,0,z,x+r,0,z,x+R,0,Z,x-R,0,Z);
+        vd.indices.push(i,i+1,i+2,i,i+2,i+3);
+      }
+    });
+    vd.applyToMesh(p); p.createNormals(); p.position.y=CE-.04;
+    p.material=skyM; p.isPickable=false;
+    MARK.only(style,p);
+  }
   const skyH = [[9, 130, (Z0 + Z1) / 2], [34, 12, BZ]].map(([w, d, z]) => { const h = K.halo(new C3(0.2, 0.22, 0.26), 1); h.scaling.set(w, d, 1); h.rotation.x = Math.PI / 2; h.position.set(0, CE - 0.4, z); return h; });
 
+  MARK.only("cross",skyH[1]);
   const water = makeWater(scene, "water4", XO * 2, Z1 - Z0, K.mobile ? 1.0 : 0.8, K.waterMat("w4", new C3(0.11, 0.13, 0.17), 0.88));
   water.mesh.position.set(0, WL, (Z0 + Z1) / 2); K.tap(water.mesh, "water"); K.waters.push(water);
-  // A window in the flood with no opening above it. Break the chapel
-  // cross into strips and let the existing wave grid carry the image.
-  const ghost = TEX.canvas(64,128), rg = ghost.getContext("2d"), ripple = TEX.rng(4901);
-  rg.fillStyle = "#000"; rg.fillRect(0,0,64,128);
-  for (let row=6;row<122;row++) {
-    const offset = Math.round((ripple()-.5)*4+Math.sin(row*.29));
-    const arm = row>=78 && row<86;
-    const width = arm ? 43 : 4;
-    rg.fillStyle = "rgba(165,194,227,"+(.26+ripple()*.67)+")";
-    rg.fillRect(32+offset-(width>>1),row,width,1);
-  }
-  const trace = K.dyn(ghost);
+  // Keep the same ripples when switching the image reflected by the wave grid.
+  const ghost=TEX.canvas(64,128), rg=ghost.getContext("2d"), trace=K.dyn(ghost);
+  MARK.watch(style=>{
+    const ripple=TEX.rng(4901);
+    rg.fillStyle="#000"; rg.fillRect(0,0,64,128);
+    for(let row=6;row<122;row++){
+      const offset=Math.round((ripple()-.5)*4+Math.sin(row*.29));
+      rg.fillStyle="rgba(165,194,227,"+(.26+ripple()*.67)+")";
+      if(style==="cross"){
+        const width=row>=78&&row<86?43:4;
+        rg.fillRect(32+offset-(width>>1),row,width,1);
+      }else{
+        const r=Math.round(MARK.radius((row-5.5)/116,6));
+        for(const x of [24,40])rg.fillRect(x+offset-r,row,2*r,1);
+      }
+    }
+    trace.update();
+  });
   trace.wrapU = trace.wrapV = BABYLON.Texture.CLAMP_ADDRESSMODE;
   trace.coordinatesIndex = 1;
   const wp = water.mesh.getVerticesData("position"), reflected = [];
@@ -396,7 +417,7 @@ BETH_ROOM(3, function (K) {
     const g = liveC.getContext("2d"), im = g.createImageData(64, 48), d = im.data;
     for (let i = 0; i < d.length; i += 4) { const v = Math.random(); d[i] = 6 + v * 20; d[i + 1] = 40 + v * 70; d[i + 2] = 24 + v * 44; d[i + 3] = 255; }
     g.putImageData(im, 0, 0);
-    PANEL.cross(g, 26, 9, 4, Math.random() < 0.06 ? "#2f9c68" : "#b6ffd6");
+    PANEL.mark(g, 26, 9, 4, Math.random() < 0.06 ? "#2f9c68" : "#b6ffd6");
     const y = (t * 14) % 60 - 6; g.fillStyle = "rgba(190,255,225,0.16)"; g.fillRect(0, y, 64, 5);
     g.fillStyle = "rgba(0,0,0,0.3)"; for (let k = 0; k < 48; k += 2) g.fillRect(0, k, 64, 1);
     liveT.update();
@@ -886,7 +907,7 @@ BETH_ROOM(3, function (K) {
       videoTex.video.addEventListener("error", () => { videoTex = null; filmM.emissiveTexture = screenT; });
     } catch (e) { videoTex = null; }
   }
-  function drawFilm(g, s) {        // the mark, still, a pale inverted cross breathing light in the dark
+  function drawFilm(g, s) {        // the mark, still, a pale symbol breathing light in the dark
     g.fillStyle = "#07080a"; g.fillRect(0, 0, 128, 96);
     const fade = Math.min(1, s / 3) * Math.max(0, Math.min(1, 15.5 - s));
     if (fade > 0) {
@@ -894,7 +915,7 @@ BETH_ROOM(3, function (K) {
       g.save(); g.translate(64, 44); g.scale(zoom, zoom); g.globalAlpha = fade;
       const gr = g.createRadialGradient(0, 0, 2, 0, 0, 40); gr.addColorStop(0, `rgba(190,255,220,${0.22 * br})`); gr.addColorStop(1, "rgba(190,255,220,0)");
       g.fillStyle = gr; g.fillRect(-48, -44, 96, 88);                                  // its glow
-      g.fillStyle = `rgba(232,255,240,${br})`; g.fillRect(-3, -30, 6, 56); g.fillRect(-14, 10, 28, 6);       // the cross, its arm low
+      g.fillStyle = `rgba(232,255,240,${br})`; MARK.draw(g,0,-30,56,6,10,28);
       g.restore(); g.globalAlpha = 1;
     }
     const L = S.videoLines || [], li = Math.floor((s - 4) / 3);

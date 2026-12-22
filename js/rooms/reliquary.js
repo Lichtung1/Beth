@@ -442,7 +442,7 @@ BETH_ROOM(2, function (K) {
       const cx = 16 + (Math.random() < 0.06 ? 1 : 0), br = 0.75 + Math.sin(t * 7) * 0.04 + (Math.random() < 0.05 ? -0.2 : 0);
       g.fillStyle = "rgba(150,172,215,0.08)"; g.beginPath(); g.moveTo(cx - 1, 15); g.lineTo(cx + 1, 15); g.lineTo(cx + 6, 24); g.lineTo(cx - 6, 24); g.fill();
       g.fillStyle = "#141926"; for (let r = 0; r < 3; r++) { g.fillRect(cx - 4 - r * 2 - 5 - r, 17 + r * 2, 5 + r, 1); g.fillRect(cx + 4 + r * 2, 17 + r * 2, 5 + r, 1); }
-      g.fillStyle = `rgba(215,226,250,${br})`; g.fillRect(cx - 1, 2, 2, 13); g.fillRect(cx - 4, 10, 8, 1);
+      g.fillStyle = `rgba(215,226,250,${br})`; MARK.draw(g,cx,2,13,2,10,8,1);
       for (let k = 0; k < 26; k++) { g.fillStyle = Math.random() < 0.3 ? "#56607a" : "#232a3a"; g.fillRect((Math.random() * 32) | 0, (Math.random() * 24) | 0, 1, 1); }
       if ((t * 1.2 | 0) % 2) { g.fillStyle = "#aab6d0"; g.fillRect(28, 2, 2, 2); }
     }
@@ -466,7 +466,7 @@ BETH_ROOM(2, function (K) {
     if (kind === "wave") { g.strokeStyle = "#cfe0ff"; g.beginPath(); for (let x = 0; x < w; x++) { const y = 48 + Math.sin(x * 0.12 + t * 4) * 16 * Math.sin(t * 0.7); x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
     if (kind === "freq") {
       const j = Math.random() < 0.08 ? (Math.random() - 0.5) * 5 : 0;
-      PANEL.cross(g, 52 + j, 14, 8, "#b6ffd6");
+      PANEL.mark(g, 52 + j, 14, 8, "#b6ffd6");
     }
     if (crtFlash <= 0) PX.text(g, "CH " + String(n).padStart(2, "0"), 6, 10, { font: PX.LABEL, size: 10, color: "#7dff8a" });
     g.fillStyle = "rgba(0,0,0,0.3)"; for (let y = 0; y < h; y += 2) g.fillRect(0, y, w, 1);
