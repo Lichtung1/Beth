@@ -124,7 +124,7 @@
     mark(g, x, y, s, color, tail = s) {
       g.fillStyle = color;
       const h = s * 4 + tail, cx = x + 1.5*s;
-      if (MARK.style === "cross") MARK.draw(g,cx,y,h,s,y+3*s,3*s);
+      if (MARK.style === "cross" || MARK.style === "slits") MARK.draw(g,cx,y,h,s,y+3*s,3*s);
       else MARK.rows(cx,y,h,Math.max(1.6,s*.74),(a,b,w)=>g.fillRect(a,b,w,1));
     },
     // air slots, for the bottom of a plate

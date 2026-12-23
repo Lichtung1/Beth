@@ -79,7 +79,7 @@
   }
   // options kept between visits (MENU > OPTIONS): control layout, the CRT overlay, render height
   const opt = { get(k, d) { try { const v = localStorage.getItem("beth." + k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem("beth." + k, v); } catch (e) {} } };
-  MARK.select(opt.get("symbol", "blades"));
+  MARK.select(opt.get("symbol", MARK.style));
   const courtControls = [
     ["mist", "Mist", 35, 170, 170],
     ["concrete", "Concrete light", 45, 160, 160],
@@ -751,7 +751,7 @@
       if (MARK.style === "cross") {
         for (let y = y0; y < y1; y++) for (let x = cx - 2; x < cx + 2; x++) put(x, y);
         for (let y = ya; y < ya + 4; y++) for (let x = cx - 13; x < cx + 13; x++) put(x, y);
-      } else MARK.rows(cx, y0, y1-y0, 5, (x,y,n) => { for(let i=0;i<n;i++) put(x+i,y); });
+      } else MARK.rows(cx, y0, y1-y0, MARK.style === "slits" ? 4 : 5, (x,y,n) => { for(let i=0;i<n;i++) put(x+i,y); });
     }
     ng.putImageData(im, 0, 0);
     noiseEl.style.display = "block"; noiseEl.style.opacity = Math.min(0.8, 0.1 + sigK * 0.55);

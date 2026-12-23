@@ -186,10 +186,12 @@ BETH_ROOM(3, function (K) {
   const flat = (w, d, x, y, z, m) => { const p = mesh.CreatePlane("hl", { width: w, height: d }, scene); p.rotation.x = Math.PI / 2; p.position.set(x, y, z); p.material = m; p.isPickable = false; return p; };
   const skyM = K.glow("hallSky", SILVER); skyM.backFaceCulling = false; skyM.fogEnabled = false;
   MARK.only("cross",flat(1.8,Z1-Z0-4,0,CE-.04,(Z0+Z1)/2,skyM),flat(20,1.8,0,CE-.05,BZ,skyM));
-  for(const style of ["blades","diamonds"]){
+  MARK.inlays(scene,"Hall symbol",skyM,(x,y)=>[x*4.5,CE-.05,108-(y-13.86)*8.6]);
+  for(const style of MARK.profiles){
+    if(style==="cross")continue;
     const p=new BABYLON.Mesh("Hall opening "+style,scene), vd=new BABYLON.VertexData();
     vd.positions=[]; vd.indices=[];
-    MARK.bands(style,Z0+2,Z1-2,MARK.halfWidth(style)*2.7,(z,Z,r,R)=>{
+    MARK.bands(style,Z0+2,Z1-2,style==="slits" ? .9 : MARK.halfWidth(style)*2.7,(z,Z,r,R)=>{
       for(const x of [-2.45,2.45]){
         const i=vd.positions.length/3;
         vd.positions.push(x-r,0,z,x+r,0,z,x+R,0,Z,x-R,0,Z);
@@ -210,14 +212,21 @@ BETH_ROOM(3, function (K) {
   MARK.watch(style=>{
     const ripple=TEX.rng(4901);
     rg.fillStyle="#000"; rg.fillRect(0,0,64,128);
+    const runs=MARK.curved?MARK.mask(116).runs:null;
+    let cursor=0;
     for(let row=6;row<122;row++){
       const offset=Math.round((ripple()-.5)*4+Math.sin(row*.29));
       rg.fillStyle="rgba(165,194,227,"+(.26+ripple()*.67)+")";
-      if(style==="cross"){
+      if(runs){
+        while(cursor<runs.length && runs[cursor][1]===row-6){
+          const [x,,width]=runs[cursor++];
+          rg.fillRect(32+offset+Math.round(x*.72),row,Math.ceil(width*.72),1);
+        }
+      }else if(style==="cross"){
         const width=row>=78&&row<86?43:4;
         rg.fillRect(32+offset-(width>>1),row,width,1);
       }else{
-        const r=Math.round(MARK.radius((row-5.5)/116,6));
+        const r=Math.round(MARK.radius((row-5.5)/116,style==="slits" ? 4 : 6));
         for(const x of [24,40])rg.fillRect(x+offset-r,row,2*r,1);
       }
     }

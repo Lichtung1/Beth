@@ -115,6 +115,7 @@ BETH_ROOM(0, function (K) {
   // Recess the glass just behind the sloped front face.
   const glass = glowPlane(4.76,13.12*Math.hypot(1,.158),0,13.86,3.65+8.3*.158+.041);
   glass.rotation.x=Math.atan(.158);
+  MARK.inlays(scene,"Court symbol",white,(x,y)=>[x,y,3.65+(y-5.56)*.158-.045]);
   const courtHalo=halo(new C3(.16,.19,.23),3.4,14,0,13.86,4.78);
   courtHalo.rotation.x=Math.atan(.158);
   MARK.only("cross",halo(new C3(.17,.19,.22),6.4,1.45,0,9.805,3.56));
@@ -147,7 +148,7 @@ BETH_ROOM(0, function (K) {
   for (let z = 14; z < 44; z += 4) N(-6, 6, 15.2, 16, z, z + 0.6);                              // beams
   // Separate inserts keep the rear wall and its real reveals in the return monitor.
   N(-8, -1.6, 0, 16, 44, 45); N(1.6, 8, 0, 16, 44, 45);
-  const inserts=MARK.styles.map(style=>{
+  const inserts=[...MARK.profiles,"backing"].map(style=>{
     const parts=[];
     function panel(y,Y,a,b,A=a,B=b){
       const m=mesh.CreateBox("reveal",{width:b-a,height:Y-y,depth:1},scene);
@@ -161,14 +162,15 @@ BETH_ROOM(0, function (K) {
       m.createNormals();
       parts.push(m);
     }
-    if(style==="cross"){
+    if(style==="backing")panel(0,16,-1.6,1.6);
+    else if(style==="cross"){
       // Reuse the original six pours, keeping the seed sequence for later pours.
       for(const [y,Y] of [[0,5.6],[6,16]]) for(const x of [-.9,.9])
         parts.push(K.box(null,1.4,Y-y,1,x,(Y+y)/2,44.5));
       parts.push(K.box(null,.4,4,1,0,2,44.5),K.box(null,.4,3,1,0,14.5,44.5));
     }else{
       panel(0,4,-1.6,1.6); panel(13,16,-1.6,1.6);
-      MARK.bands(style,4,13,MARK.halfWidth(style)*.72,(y,Y,r,R)=>{
+      MARK.bands(style,4,13,style==="slits" ? .2 : MARK.halfWidth(style)*.72,(y,Y,r,R)=>{
         panel(y,Y,-1.6,-.6-r,-1.6,-.6-R);
         panel(y,Y,-.6+r,.6-r,-.6+R,.6-R);
         panel(y,Y,.6+r,1.6,.6+R,1.6);
@@ -185,15 +187,17 @@ BETH_ROOM(0, function (K) {
     m.setVerticesData("color",colors);
     m.setVerticesData("uv",uv);
     m.setVerticesData("uv2",new Array(uv.length).fill(.008));
-    MARK.only(style,m);
+    if(style==="backing")MARK.watch(()=>m.setEnabled(MARK.curved));
+    else MARK.only(style,m);
     return m;
   });
+  inserts.push(...MARK.inlays(scene,"Nave symbol",white,(x,y)=>[x*.69,8.5+(y-13.86)*.69,43.95]));
   const crossSlot = glowPlane(4, 10, 0, 8.5, 45.4);
   const crossH = [halo(new C3(0.42, 0.48, 0.62), 2.6, 13, 0, 8.5, 43.9), halo(new C3(0.42, 0.48, 0.62), 6.5, 2.6, 0, 5.8, 43.88)];
   MARK.only("cross",crossH[1]);
   MARK.watch(style=>{
-    courtHalo.scaling.x=style==="cross"?2.3:3.4;
-    crossH[0].scaling.x=style==="cross"?2.6:3.3;
+    courtHalo.scaling.x=MARK.curved?9:style==="cross"?2.3:3.4;
+    crossH[0].scaling.x=MARK.curved?6.8:style==="cross"?2.6:3.3;
   });
   // its light lying down the floor
   const streak = (sx, sy, y, z, c) => (halo(c, sx, sy, 0, y, z).rotation.x = Math.PI / 2);

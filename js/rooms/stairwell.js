@@ -377,9 +377,13 @@ BETH_ROOM(1, function (K) {
     if (show > 0.02) {
       const cx = W / 2 + (Math.random() < 0.05 ? ((Math.random() * 3) | 0) - 1 : 0);
       g.fillStyle = `rgba(150,170,225,${0.1 * show})`; MARK.draw(g,cx,8,48,6,38,28,5);
+      const points=MARK.curved?MARK.mask(48).points:null;
       for (let i = 0; i < 420 * show; i++) {                                     // the mark, out of the snow
         let x,y;
-        if(MARK.style==="cross"){
+        if(points){
+          const point=points[Math.floor(Math.random()*points.length)];
+          x=cx+point[0]; y=8+point[1];
+        }else if(MARK.style==="cross"){
           const onBar=Math.random()<.6;
           x=onBar?cx-2+Math.random()*4:cx-12+Math.random()*24;
           y=onBar?9+Math.random()*46:39+Math.random()*3;

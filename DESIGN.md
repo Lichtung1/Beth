@@ -6,9 +6,9 @@
 
 **BETH is a machine disguised as a church.** From the snow, the building reads as a silent church. The descent reveals an institution large enough to house its own machinery. By the time the player reaches Beth, the relationship between worship and maintenance should feel obvious without exposition.
 
-Keep the first view almost empty. Use the dark porch, a few power lines, deep concrete cuts and a single luminous symbol to draw the player forward. The default Blades are two parallel slits with long tapered ends. Let Winnipeg-inspired vertical fluting frame the broad, unbroken sanctuary. Below ground, repeat the symbol sparingly through screens, gaps and light. Reserve the full green wire figure for the Hall.
+Keep the first view almost empty. Use the dark porch, a few power lines, deep concrete cuts and a single luminous symbol to draw the player forward. The default symbol, Slits, is a pair of straight parallel openings with flat ends and constant width. Let Winnipeg-inspired vertical fluting frame the broad, unbroken sanctuary. Below ground, repeat the symbol sparingly through screens, gaps and light. Reserve the full green wire figure for the Hall.
 
-Menu → Options → Symbol cycles through Blades, Cross and Diamonds. Apply it immediately and save it in `beth.symbol`. Keep the long upper stem and low crossbar for Cross. Check both chapel openings, the terminal, static, Descent screens, the unpowered shrine monitors, channel 7, the dial, the Hall ceiling, reflection and ending film together.
+Menu → Options → Symbol cycles through Slits, Blades, Cross, Diamonds, Vault, Signal, Choir, Well and Offering. The five curved symbols share the same strokes on the chapel, dial and screens, with separate pixel lettering for tiny displays. Slits are two straight openings that match the width of the Cross stem. Apply it immediately and save it in `beth.symbol`. Keep the long upper stem and low crossbar for Cross. Check both chapel openings, the terminal, static, Descent screens, the unpowered shrine monitors, channel 7, the dial, the Hall ceiling, reflection and ending film together.
 
 ## Material and camera direction
 
